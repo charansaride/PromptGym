@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and aggregate Prompt Gym XP/streak progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name shown in the app header.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User's verified email address (PII).",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total earned XP points."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Current daily practice streak."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD date of last practice.",
+          "maxLength": 20
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Number of unique challenges completed with passing score."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "xp",
+        "streakDays",
+        "lastPracticeDate",
+        "completedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeProgress": {
+      "title": "ChallengeProgress",
+      "description": "Per-challenge best score and latest prompt submission for a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "attemptsCount": {
+          "type": "integer"
+        },
+        "lastPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "lastFeedback": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "challengeId",
+        "bestScore",
+        "attemptsCount",
+        "lastPrompt",
+        "lastFeedback",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromptAttempt": {
+      "title": "PromptAttempt",
+      "description": "Immutable log entry of a scored prompt practice attempt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengeTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "score": {
+          "type": "integer"
+        },
+        "clarityScore": {
+          "type": "integer"
+        },
+        "contextScore": {
+          "type": "integer"
+        },
+        "constraintsScore": {
+          "type": "integer"
+        },
+        "reasoningScore": {
+          "type": "integer"
+        },
+        "formatScore": {
+          "type": "integer"
+        },
+        "goalFitScore": {
+          "type": "integer"
+        },
+        "xpEarned": {
+          "type": "integer"
+        },
+        "feedbackSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "challengeId",
+        "challengeTitle",
+        "promptText",
+        "score",
+        "clarityScore",
+        "contextScore",
+        "constraintsScore",
+        "reasoningScore",
+        "xpEarned",
+        "feedbackSummary",
+        "createdAt"
+      ]
+    },
+    "TemplateBookmark": {
+      "title": "TemplateBookmark",
+      "description": "Bookmarked prompt template from the Prompt Gym Library.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "templateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "templateId",
+        "createdAt"
+      ]
+    },
+    "SavedPrompt": {
+      "title": "SavedPrompt",
+      "description": "User-saved learner or Coach prompt from the Challenge screen.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "promptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "source": {
+          "type": "string",
+          "enum": ["mine", "coach", "custom"]
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 6 short tags for filtering in Prompt Library."
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "score": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "promptId",
+        "title",
+        "trackId",
+        "source",
+        "promptText",
+        "score",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Stores private user profile and aggregate XP/streak stats."
+    },
+    "/users/{userId}/challengeProgress/{challengeId}": {
+      "schema": {
+        "$ref": "#/entities/ChallengeProgress"
+      },
+      "description": "Stores per-challenge completion status and best score for a user."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/PromptAttempt"
+      },
+      "description": "Stores chronological history of scored prompt attempts."
+    },
+    "/users/{userId}/bookmarks/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/TemplateBookmark"
+      },
+      "description": "Stores user's bookmarked library prompt templates."
+    },
+    "/users/{userId}/savedPrompts/{promptId}": {
+      "schema": {
+        "$ref": "#/entities/SavedPrompt"
+      },
+      "description": "Stores prompts saved by the user from the Challenge screen."
+    }
+  }
+}

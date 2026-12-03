@@ -1,0 +1,335 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'xp', 'streakDays',
+          'lastPracticeDate', 'completedCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'xp', 'streakDays',
+          'lastPracticeDate', 'completedCount', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.xp is int
+        && data.xp >= 0
+        && data.xp <= 1000000
+        && data.streakDays is int
+        && data.streakDays >= 0
+        && data.streakDays <= 36500
+        && data.lastPracticeDate is string
+        && data.lastPracticeDate.size() <= 20
+        && data.completedCount is int
+        && data.completedCount >= 0
+        && data.completedCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeProgress(data, userId, challengeId) {
+      return data.keys().hasAll([
+          'userId', 'challengeId', 'bestScore', 'attemptsCount',
+          'lastPrompt', 'lastFeedback', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'challengeId', 'bestScore', 'attemptsCount',
+          'lastPrompt', 'lastFeedback', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.challengeId is string
+        && data.challengeId.size() >= 1
+        && data.challengeId.size() <= 64
+        && data.challengeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.challengeId == challengeId
+        && data.bestScore is int
+        && data.bestScore >= 0
+        && data.bestScore <= 100
+        && data.attemptsCount is int
+        && data.attemptsCount >= 1
+        && data.attemptsCount <= 10000
+        && data.lastPrompt is string
+        && data.lastPrompt.size() >= 1
+        && data.lastPrompt.size() <= 2000
+        && data.lastFeedback is string
+        && data.lastFeedback.size() <= 1000
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttempt(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'challengeId', 'challengeTitle', 'promptText', 'score',
+          'clarityScore', 'contextScore', 'constraintsScore', 'reasoningScore',
+          'xpEarned', 'feedbackSummary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'challengeId', 'challengeTitle', 'promptText', 'score',
+          'clarityScore', 'contextScore', 'constraintsScore', 'reasoningScore',
+          'formatScore', 'goalFitScore',
+          'xpEarned', 'feedbackSummary', 'createdAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.challengeId is string
+        && data.challengeId.size() >= 1
+        && data.challengeId.size() <= 64
+        && data.challengeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.challengeTitle is string
+        && data.challengeTitle.size() >= 1
+        && data.challengeTitle.size() <= 120
+        && data.promptText is string
+        && data.promptText.size() >= 1
+        && data.promptText.size() <= 2000
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100
+        && data.clarityScore is int
+        && data.clarityScore >= 0
+        && data.clarityScore <= 100
+        && data.contextScore is int
+        && data.contextScore >= 0
+        && data.contextScore <= 100
+        && data.constraintsScore is int
+        && data.constraintsScore >= 0
+        && data.constraintsScore <= 100
+        && data.reasoningScore is int
+        && data.reasoningScore >= 0
+        && data.reasoningScore <= 100
+        && (!('formatScore' in data) || (data.formatScore is int && data.formatScore >= 0 && data.formatScore <= 100))
+        && (!('goalFitScore' in data) || (data.goalFitScore is int && data.goalFitScore >= 0 && data.goalFitScore <= 100))
+        && data.xpEarned is int
+        && data.xpEarned >= 0
+        && data.xpEarned <= 500
+        && data.feedbackSummary is string
+        && data.feedbackSummary.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, templateId) {
+      return data.keys().hasAll(['userId', 'templateId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'templateId', 'createdAt'])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.templateId is string
+        && data.templateId.size() >= 1
+        && data.templateId.size() <= 64
+        && data.templateId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.templateId == templateId
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedPrompt(data, userId, promptId) {
+      return data.keys().hasAll([
+          'userId', 'promptId', 'title', 'trackId', 'source', 'promptText', 'score', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'promptId', 'title', 'trackId', 'source', 'tags', 'promptText', 'score', 'createdAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.promptId is string
+        && data.promptId.size() >= 1
+        && data.promptId.size() <= 64
+        && data.promptId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.promptId == promptId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.trackId is string
+        && data.trackId.size() >= 1
+        && data.trackId.size() <= 40
+        && data.source is string
+        && (data.source == 'mine' || data.source == 'coach' || data.source == 'custom')
+        && (!('tags' in data) || (
+          data.tags is list
+          && data.tags.size() <= 6
+          && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 30))
+        ))
+        && data.promptText is string
+        && data.promptText.size() >= 1
+        && data.promptText.size() <= 2000
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().xp == 0
+        && incoming().streakDays == 0
+        && incoming().completedCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Profile refresh (displayName/email sync)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']))
+          ||
+          // Action: Record practice progress (bounded XP and completion increment)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'streakDays', 'lastPracticeDate', 'completedCount', 'updatedAt'
+            ])
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 500
+            && incoming().completedCount >= existing().completedCount
+            && incoming().completedCount <= existing().completedCount + 1
+          )
+        );
+
+      allow delete: if false;
+
+      match /challengeProgress/{challengeId} {
+        allow get: if isValidId(userId) && isValidId(challengeId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(challengeId)
+          && isOwner(userId)
+          && isValidChallengeProgress(incoming(), userId, challengeId)
+          && incoming().attemptsCount == 1
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(challengeId)
+          && isOwner(userId)
+          && isValidChallengeProgress(incoming(), userId, challengeId)
+          && incoming().userId == existing().userId
+          && incoming().challengeId == existing().challengeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().attemptsCount == existing().attemptsCount + 1
+          && incoming().bestScore >= existing().bestScore
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'bestScore', 'attemptsCount', 'lastPrompt', 'lastFeedback', 'completed', 'updatedAt'
+          ])
+          && userExists(userId);
+
+        allow delete: if false;
+      }
+
+      match /attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidAttempt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /bookmarks/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(templateId)
+          && isOwner(userId)
+          && isValidBookmark(incoming(), userId, templateId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(templateId) && isOwner(userId);
+      }
+
+      match /savedPrompts/{promptId} {
+        allow get: if isValidId(userId) && isValidId(promptId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(promptId)
+          && isOwner(userId)
+          && isValidSavedPrompt(incoming(), userId, promptId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(promptId) && isOwner(userId);
+      }
+    }
+  }
+}

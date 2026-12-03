@@ -1,0 +1,6 @@
+{
+  "name": "Prompt Gym",
+  "description": "A friendly, interactive AI prompt-learning platform for college students and beginners in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
