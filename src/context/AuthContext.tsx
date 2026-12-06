@@ -13,10 +13,20 @@ import {
   saveUserPrompt,
   setGuestModeFlag,
   toggleTemplateBookmark,
+  updateUserLanguage,
   UserProgressState,
 } from '../lib/progressStore';
+import {
+  formatDate,
+  formatNumber,
+  getTranslation,
+  LANGUAGE_OPTIONS,
+  type LanguageCode,
+  type TranslationKey,
+} from '../lib/i18n';
 
 export type AuthMode = 'loading' | 'google' | 'guest' | 'unauthenticated';
+export type ThemeMode = 'Light' | 'Dark' | 'Auto';
 
 interface AuthContextValue {
   mode: AuthMode;
@@ -25,6 +35,15 @@ interface AuthContextValue {
   displayName: string;
   authLoading: boolean;
   authError: string | null;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  reduceGlass: boolean;
+  setReduceGlass: (reduce: boolean) => void;
+  language: LanguageCode;
+  setLanguage: (lang: LanguageCode) => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  formatDateValue: (isoDate: string) => string;
+  formatNumberValue: (num: number) => string;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<boolean>;
   continueAsGuest: () => void;
@@ -75,6 +94,112 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  // Settings: Theme & Reduce Glass
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    return (localStorage.getItem('prompt_gym_theme') as ThemeMode) || 'Auto';
+  });
+  const [reduceGlass, setReduceGlassState] = useState<boolean>(() => {
+    return localStorage.getItem('prompt_gym_reduce_glass') === 'true';
+  });
+
+  // Apply theme class and data-theme to <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove('dark', 'light');
+
+    if (theme === 'Dark') {
+      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
+    } else if (theme === 'Light') {
+      root.classList.add('light');
+      root.setAttribute('data-theme', 'light');
+    } else {
+      // Auto
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (isDark) {
+        root.classList.add('dark');
+        root.setAttribute('data-theme', 'dark');
+      } else {
+        root.classList.add('light');
+        root.setAttribute('data-theme', 'light');
+      }
+    }
+    localStorage.setItem('prompt_gym_theme', theme);
+  }, [theme]);
+
+  // Handle prefers-reduced-transparency media query and data-reduce-glass
+  useEffect(() => {
+    document.documentElement.setAttribute('data-reduce-glass', String(reduceGlass));
+  }, [reduceGlass]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-transparency: reduce)');
+    if (media.matches) {
+      setReduceGlassState(true);
+    }
+    const handler = (e: MediaQueryListEvent) => {
+      if (e.matches) setReduceGlassState(true);
+    };
+    media.addEventListener('change', handler);
+    return () => media.removeEventListener('change', handler);
+  }, []);
+
+  const setTheme = useCallback((t: ThemeMode) => {
+    setThemeState(t);
+  }, []);
+
+  const setReduceGlass = useCallback((val: boolean) => {
+    setReduceGlassState(val);
+    localStorage.setItem('prompt_gym_reduce_glass', String(val));
+  }, []);
+
+  // Language State (en, te, hi)
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    const saved = localStorage.getItem('prompt_gym_language');
+    if (saved === 'te' || saved === 'hi' || saved === 'en') return saved;
+    return 'en';
+  });
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem('prompt_gym_language', language);
+  }, [language]);
+
+  const setLanguage = useCallback(
+    (lang: LanguageCode) => {
+      setLanguageState(lang);
+      localStorage.setItem('prompt_gym_language', lang);
+      document.documentElement.lang = lang;
+      if (firebaseUser?.uid) {
+        updateUserLanguage(firebaseUser.uid, lang).catch((e) =>
+          console.warn('Could not sync language to user profile:', e)
+        );
+      }
+    },
+    [firebaseUser]
+  );
+
+  const t = useCallback(
+    (key: TranslationKey, params?: Record<string, string | number>) => {
+      return getTranslation(language, key, params);
+    },
+    [language]
+  );
+
+  const formatDateValue = useCallback(
+    (isoDate: string) => {
+      return formatDate(isoDate, language);
+    },
+    [language]
+  );
+
+  const formatNumberValue = useCallback(
+    (num: number) => {
+      return formatNumber(num, language);
+    },
+    [language]
+  );
+
   useEffect(() => {
     let active = true;
 
@@ -92,6 +217,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           );
           if (!active) return;
           setProgress(loaded);
+          if (
+            loaded.profile.language &&
+            (loaded.profile.language === 'te' ||
+              loaded.profile.language === 'hi' ||
+              loaded.profile.language === 'en')
+          ) {
+            setLanguageState(loaded.profile.language as LanguageCode);
+            localStorage.setItem('prompt_gym_language', loaded.profile.language);
+            document.documentElement.lang = loaded.profile.language;
+          }
           setMode('google');
         } catch (err) {
           console.error('Failed loading Firestore user progress:', err);
@@ -133,6 +268,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user.email || `${user.uid}@google.local`
       );
       setProgress(loaded);
+      if (
+        loaded.profile.language &&
+        (loaded.profile.language === 'te' ||
+          loaded.profile.language === 'hi' ||
+          loaded.profile.language === 'en')
+      ) {
+        setLanguageState(loaded.profile.language as LanguageCode);
+        localStorage.setItem('prompt_gym_language', loaded.profile.language);
+        document.documentElement.lang = loaded.profile.language;
+      }
       setMode('google');
       return true;
     } catch (err) {
@@ -227,6 +372,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName,
         authLoading,
         authError,
+        theme,
+        setTheme,
+        reduceGlass,
+        setReduceGlass,
+        language,
+        setLanguage,
+        t,
+        formatDateValue,
+        formatNumberValue,
         clearAuthError,
         signInWithGoogle,
         continueAsGuest,
@@ -249,4 +403,16 @@ export function useAuth(): AuthContextValue {
     throw new Error('useAuth must be used inside an AuthProvider');
   }
   return ctx;
+}
+
+export function useTranslation() {
+  const { language, setLanguage, t, formatDateValue, formatNumberValue } = useAuth();
+  return {
+    language,
+    setLanguage,
+    t,
+    formatDate: formatDateValue,
+    formatNumber: formatNumberValue,
+    languages: LANGUAGE_OPTIONS,
+  };
 }

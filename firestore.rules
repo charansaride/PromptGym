@@ -45,7 +45,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'email', 'xp', 'streakDays',
-          'lastPracticeDate', 'completedCount', 'createdAt', 'updatedAt'
+          'lastPracticeDate', 'completedCount', 'language', 'createdAt', 'updatedAt'
         ])
         && data.uid is string
         && isValidId(data.uid)
@@ -68,6 +68,7 @@ service cloud.firestore {
         && data.completedCount is int
         && data.completedCount >= 0
         && data.completedCount <= 500
+        && (!('language' in data) || (data.language is string && (data.language == 'en' || data.language == 'te' || data.language == 'hi')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -233,8 +234,12 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Profile refresh (displayName/email sync)
+          // Action: Profile refresh (displayName/email sync or language preference)
           (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']))
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['language', 'updatedAt']))
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'language', 'updatedAt']))
           ||
           // Action: Record practice progress (bounded XP and completion increment)
           (

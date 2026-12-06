@@ -1,19 +1,40 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Prompt Gym — Learn to talk to AI by playing a game</title>
-    <meta name="description" content="A friendly, interactive AI prompt-learning platform for college students and beginners in India." />
-    <meta property="og:title" content="Prompt Gym — Learn to talk to AI by playing a game" />
-    <meta property="og:description" content="A friendly, interactive AI prompt-learning platform for college students and beginners in India." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Prompt Gym — Master Prompt Engineering</title>
+    <meta name="description" content="Master prompt engineering with interactive AI challenges, 6 tracks, real-time coaching, and instant rubric scoring." />
+    <meta name="theme-color" content="#0B0A1F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Prompt Gym" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script>
+      (function() {
+        try {
+          var theme = localStorage.getItem('prompt_gym_theme') || 'Auto';
+          var resolvedTheme = theme;
+          if (theme === 'Auto') {
+            resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light';
+          }
+          if (resolvedTheme === 'Dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#090714] text-slate-100 antialiased selection:bg-violet-500/30 selection:text-cyan-200">
+  <body class="bg-[#F4F0FF] dark:bg-[#0B0A1F] text-[#1C1B33] dark:text-slate-100 antialiased selection:bg-violet-500/30 selection:text-cyan-200 transition-colors duration-300">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

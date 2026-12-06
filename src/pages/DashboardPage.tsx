@@ -16,8 +16,9 @@ import {
 import { AppHeader } from '../components/AppHeader';
 import { MiniLessonModal } from '../components/MiniLessonModal';
 import { SkillRadarChart } from '../components/SkillRadarChart';
+import { OnboardingModal } from '../components/OnboardingModal';
 import { AiPromptBox } from '../components/ui/ai-prompt-box';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, useTranslation } from '../context/AuthContext';
 import { postJson } from '../lib/apiClient';
 import { getRankForXp } from '../data/curriculum';
 import {
@@ -43,6 +44,7 @@ interface SandboxResult {
 
 export function DashboardPage() {
   const { mode, progress } = useAuth();
+  const { language, t, formatNumber } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state || {}) as {
@@ -50,13 +52,38 @@ export function DashboardPage() {
     sandboxTitle?: string;
   };
 
-  // Switch between the main Dashboard Overview and the Free Sandbox
   const [activeTab, setActiveTab] = useState<'overview' | 'sandbox'>(() =>
     locationState.sandboxPrompt ? 'sandbox' : 'overview'
   );
   const [lessonModalTrack, setLessonModalTrack] = useState<TrackDefinition | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('prompt_gym_onboarded') !== 'true';
+    } catch {
+      return false;
+    }
+  });
 
-  // Sandbox state (used when launching a prompt from the Prompt Library)
+  // Daily goal setting (1 to 5 challenges per day, default 3)
+  const [dailyGoal, setDailyGoal] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem('prompt_gym_daily_goal');
+      return saved ? Number(saved) : 3;
+    } catch {
+      return 3;
+    }
+  });
+
+  const handleGoalChange = (val: number) => {
+    setDailyGoal(val);
+    try {
+      window.localStorage.setItem('prompt_gym_daily_goal', String(val));
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Sandbox state
   const [sandboxPrompt, setSandboxPrompt] = useState<string>(locationState.sandboxPrompt || '');
   const [sandboxTitle, setSandboxTitle] = useState<string>(locationState.sandboxTitle || '');
   const [sandboxLoading, setSandboxLoading] = useState<boolean>(false);
@@ -72,7 +99,6 @@ export function DashboardPage() {
     }
   }, [locationState.sandboxPrompt, locationState.sandboxTitle]);
 
-  // 1. Compute level & XP progress bar values
   const rank = getRankForXp(progress.profile.xp);
   const xpProgressPercent = useMemo(() => {
     if (!rank.nextXp) return 100;
@@ -81,17 +107,14 @@ export function DashboardPage() {
     return Math.max(0, Math.min(100, Math.round((gained / span) * 100)));
   }, [progress.profile.xp, rank]);
 
-  // 2. Compute 5-skill averages for the Radar Chart & adaptive recommendations
   const fiveSkills = useMemo(
     () => computeFiveSkillAverages(progress.attempts),
     [progress.attempts]
   );
 
-  // 3. Deterministic Daily Challenge seeded by today's date
   const daily = useMemo(() => getDailyChallengeForDate(new Date()), []);
   const dailyTrack = TRACKS.find((t) => t.id === daily.challenge.trackId) || TRACKS[0];
 
-  // 4. Resume state ("Continue") & Adaptive next ("Recommended next")
   const continueTarget = useMemo(
     () => getLastPracticedTrackLevel(progress.attempts),
     [progress.attempts]
@@ -101,11 +124,36 @@ export function DashboardPage() {
     [progress.attempts, progress.challengeProgress]
   );
 
-  // 5. Track x Level best scores and pass checkmarks
   const trackLevelStats = useMemo(
     () => getTrackLevelStats(progress.challengeProgress),
     [progress.challengeProgress]
   );
+
+  // Daily goal completion count (completed today)
+  const todayIso = new Date().toISOString().split('T')[0];
+  const completedTodayCount = useMemo(() => {
+    return progress.attempts.filter(
+      (a) => a.score >= 70 && a.createdAtIso.startsWith(todayIso)
+    ).length;
+  }, [progress.attempts, todayIso]);
+
+  const goalPercent = Math.min(100, Math.round((completedTodayCount / dailyGoal) * 100));
+
+  // Weekly activity chart (last 7 days)
+  const weeklyActivity = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = d.toISOString().split('T')[0];
+      const label = d.toLocaleDateString('en-IN', { weekday: 'short' });
+      const count = progress.attempts.filter(
+        (a) => a.score >= 70 && a.createdAtIso.startsWith(iso)
+      ).length;
+      days.push({ label, count, iso });
+    }
+    return days;
+  }, [progress.attempts]);
 
   const handleRunSandbox = async () => {
     const trimmed = sandboxPrompt.trim();
@@ -117,7 +165,10 @@ export function DashboardPage() {
     setSandboxError(null);
 
     try {
-      const data = await postJson<SandboxResult>('/api/sandbox', { promptText: trimmed });
+      const data = await postJson<SandboxResult>('/api/sandbox', {
+        promptText: trimmed,
+        language,
+      });
       setSandboxResult(data);
     } catch (err) {
       setSandboxError(err instanceof Error ? err.message : 'Unable to run prompt right now.');
@@ -135,20 +186,11 @@ export function DashboardPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Prompt Gym Dashboard
+              {t('dashboardTitle')}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Track your 5 prompting skills, tackle today&apos;s daily challenge, and master all 6 tracks.
+              {t('dashboardSubtitle')}
             </p>
-            {mode === 'guest' && (
-              <p className="mt-1.5 text-xs text-slate-400">
-                Playing as Guest — progress is saved on this device.{' '}
-                <Link to="/login" className="text-cyan-300 underline hover:text-cyan-200">
-                  Sign in with Google
-                </Link>{' '}
-                to sync across devices.
-              </p>
-            )}
           </div>
 
           <div
@@ -167,7 +209,7 @@ export function DashboardPage() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Training Home
+              {t('trainingHome')}
             </button>
             <button
               type="button"
@@ -180,61 +222,123 @@ export function DashboardPage() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Free Sandbox
+              {t('freeSandbox')}
             </button>
           </div>
         </div>
 
         {activeTab === 'overview' ? (
           <div className="mt-6 flex flex-col gap-6">
-            {/* Top Row: Stats + Level Progress Bar + 5-Skill Radar Chart */}
+            {/* Top Row: Stats + Daily Goal Ring + Radar Chart */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {/* Left Column: XP, Streak, Level Progress, Continue & Recommended Next */}
               <div className="flex flex-col gap-5 lg:col-span-7">
                 {/* 3-Card Stat Strip */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                   <div className="rounded-2xl border border-white/10 bg-[#110d22] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Total XP</span>
+                      <span>{t('totalXp')}</span>
                       <Zap className="h-4 w-4 text-cyan-400" aria-hidden="true" />
                     </div>
                     <p className="mt-2 text-2xl font-extrabold tabular-nums text-white">
-                      {progress.profile.xp}
+                      {formatNumber(progress.profile.xp)}
                     </p>
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-[#110d22] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Streak</span>
+                      <span>{t('streak')}</span>
                       <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" />
                     </div>
                     <p className="mt-2 text-2xl font-extrabold tabular-nums text-white">
-                      {progress.profile.streakDays}{' '}
+                      {formatNumber(progress.profile.streakDays)}{' '}
                       <span className="text-sm font-medium text-slate-400">
-                        {progress.profile.streakDays === 1 ? 'day' : 'days'}
+                        {progress.profile.streakDays === 1 ? t('day') : t('days')}
                       </span>
                     </p>
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-[#110d22] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Current Level</span>
+                      <span>{t('currentLevel')}</span>
                       <Trophy className="h-4 w-4 text-violet-400" aria-hidden="true" />
                     </div>
                     <p className="mt-2 truncate text-xl font-extrabold text-white">{rank.title}</p>
                   </div>
                 </div>
 
-                {/* Level XP Progress Bar */}
+                {/* Daily Goal & Weekly Activity Card */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Daily Goal Ring Card */}
+                  <div className="rounded-2xl border border-white/10 bg-[#110d22] p-5 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-xs font-semibold text-white">{t('dailyChallengeGoal')}</h2>
+                        <div className="flex items-center gap-1 text-xs text-slate-400">
+                          <span>{t('target')}:</span>
+                          <select
+                            value={dailyGoal}
+                            onChange={(e) => handleGoalChange(Number(e.target.value))}
+                            className="rounded-lg border border-white/15 bg-[#090714] px-2 py-1 text-xs font-semibold text-cyan-300 focus:outline-none"
+                            aria-label="Daily goal"
+                          >
+                            {[1, 2, 3, 4, 5].map((g) => (
+                              <option key={g} value={g}>{g} {t('perDay')}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between">
+                        <div>
+                          <p className="text-2xl font-extrabold text-white">
+                            {completedTodayCount} <span className="text-sm font-normal text-slate-400">/ {dailyGoal} {t('passed')}</span>
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            {completedTodayCount >= dailyGoal
+                              ? `🎉 ${t('dailyGoalAchieved')}`
+                              : t('completeMore', { count: dailyGoal - completedTodayCount })}
+                          </p>
+                        </div>
+                        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-cyan-950/40 border border-cyan-400/40">
+                          <span className="text-sm font-bold text-cyan-300">{goalPercent}%</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Weekly Activity Mini-Chart */}
+                  <div className="rounded-2xl border border-white/10 bg-[#110d22] p-5 flex flex-col justify-between">
+                    <div>
+                      <h2 className="text-xs font-semibold text-white">{t('weeklyActivity')}</h2>
+                      <p className="mt-0.5 text-xs text-slate-400">{t('weeklyActivitySubtitle')}</p>
+                    </div>
+
+                    <div className="mt-4 flex items-end justify-between gap-2 h-16">
+                      {weeklyActivity.map((d) => (
+                        <div key={d.iso} className="flex flex-col items-center gap-1 flex-1">
+                          <div className="w-full bg-white/5 rounded-t-md relative h-12 flex items-end justify-center overflow-hidden">
+                            <div
+                              className="w-full bg-gradient-to-t from-violet-600 to-cyan-400 rounded-t-sm transition-all duration-300"
+                              style={{ height: `${Math.min(100, (d.count / Math.max(1, dailyGoal)) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-slate-400">{d.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Level XP Progress Bar & Quick Actions */}
                 <section className="rounded-2xl border border-white/10 bg-[#110d22] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-white">
-                      Level Progress: {rank.title}
+                      {t('levelProgress')}: {rank.title}
                     </span>
                     <span className="tabular-nums text-cyan-300">
                       {rank.nextXp && rank.nextTitle
-                        ? `${progress.profile.xp} / ${rank.nextXp} XP to ${rank.nextTitle}`
-                        : `${progress.profile.xp} XP · Max Rank`}
+                        ? `${formatNumber(progress.profile.xp)} / ${formatNumber(rank.nextXp)} XP to ${rank.nextTitle}`
+                        : `${formatNumber(progress.profile.xp)} XP · ${t('maxRank')}`}
                     </span>
                   </div>
                   <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -244,7 +348,6 @@ export function DashboardPage() {
                     />
                   </div>
 
-                  {/* Quick Jump Actions: Continue + Recommended Next */}
                   <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
@@ -256,7 +359,7 @@ export function DashboardPage() {
                       className="flex items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-3 text-left text-white shadow-md transition-all hover:brightness-110"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-bold">Continue</p>
+                        <p className="text-sm font-bold">{t('continue')}</p>
                         <p className="truncate text-xs text-white/85">{continueTarget.label}</p>
                       </div>
                       <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -274,7 +377,7 @@ export function DashboardPage() {
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-sm font-bold text-cyan-300">
                           <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Recommended next</span>
+                          <span>{t('recommendedNext')}</span>
                         </p>
                         <p className="truncate text-xs text-slate-300">
                           {recommendedTarget.reason}
@@ -285,15 +388,15 @@ export function DashboardPage() {
                   </div>
                 </section>
 
-                {/* Daily Challenge Card (Date Seeded) */}
+                {/* Daily Challenge Card */}
                 <section
-                  aria-label="Daily challenge"
+                  aria-label={t('dailyChallenge')}
                   className="rounded-2xl border border-violet-500/30 bg-[#110d22] p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
                       <Calendar className="h-4 w-4" aria-hidden="true" />
-                      <span>Daily Challenge · {daily.dateLabel}</span>
+                      <span>{t('dailyChallenge')} · {daily.dateLabel}</span>
                     </div>
                     <span className="text-xs text-slate-400">
                       {dailyTrack.name} · Level {daily.challenge.level}
@@ -307,13 +410,13 @@ export function DashboardPage() {
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-slate-400">
-                      Skill: {daily.challenge.skill}
+                      {t('skill')}: {daily.challenge.skill}
                     </span>
                     <Link
                       to={`/challenge?track=${daily.challenge.trackId}&level=${daily.challenge.level}`}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/35 px-4 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-950/60 whitespace-nowrap"
                     >
-                      <span>Start Daily Challenge</span>
+                      <span>{t('startDailyChallenge')}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -322,13 +425,13 @@ export function DashboardPage() {
 
               {/* Right Column: 5-Skill Radar Chart */}
               <section
-                aria-label="5-Skill Radar Chart"
+                aria-label={t('fiveSkillRadar')}
                 className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6 lg:col-span-5"
               >
                 <div>
-                  <h2 className="text-base font-bold text-white">5-Skill Prompt Radar</h2>
+                  <h2 className="text-base font-bold text-white">{t('fiveSkillRadar')}</h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Your average Judge rubric profile across all evaluated attempts.
+                    {t('radarSubtitle')}
                   </p>
                 </div>
 
@@ -340,7 +443,7 @@ export function DashboardPage() {
                 </div>
 
                 <div className="border-t border-white/10 pt-3 text-xs text-slate-400">
-                  Weakest focus:{' '}
+                  {t('weakestFocus')}:{' '}
                   <span className="font-semibold text-cyan-300">
                     {recommendedTarget.weakestSkillLabel}
                   </span>
@@ -348,13 +451,14 @@ export function DashboardPage() {
               </section>
             </div>
 
-            {/* All 6 Tracks Grid with 60s Lesson + Level 1-4 Buttons */}
-            <section aria-label="All 6 Learning Tracks">
+            {/* All 6 Tracks Grid */}
+            {/* All 6 Tracks Grid */}
+            <section aria-label={t('learningTracks')}>
               <div className="mb-4 flex items-end justify-between">
                 <div>
-                  <h2 className="text-lg font-bold text-white sm:text-xl">6 Learning Tracks</h2>
+                  <h2 className="text-lg font-bold text-white sm:text-xl">{t('learningTracks')}</h2>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    Read a 60-second mini-lesson or jump straight into any Level 1–4 mission.
+                    {t('tracksSubtitle')}
                   </p>
                 </div>
               </div>
@@ -373,9 +477,9 @@ export function DashboardPage() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-                          <span>Track 0{track.order}</span>
+                          <span>{t('track')} 0{track.order}</span>
                           <span className="tabular-nums text-cyan-300">
-                            {passedCount}/4 passed
+                            {t('passedCount', { passed: passedCount, total: 4 })}
                           </span>
                         </div>
                         <h3 className="mt-1 text-lg font-bold text-white">{track.name}</h3>
@@ -383,11 +487,10 @@ export function DashboardPage() {
                           {track.subtitle}
                         </p>
 
-                        {/* Level 1-4 Buttons with Best Score & Pass Checkmark */}
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           {([1, 2, 3, 4] as ChallengeLevel[]).map((lvl) => {
                             const stat = lvlStats[lvl];
-                            const lvlLabel = lvl === 4 ? 'L4 Boss' : `Level ${lvl}`;
+                            const lvlLabel = lvl === 4 ? t('l4Boss') : `${t('level')} ${lvl}`;
                             return (
                               <button
                                 key={lvl}
@@ -405,7 +508,7 @@ export function DashboardPage() {
                                   {stat.passed && (
                                     <CheckCircle2
                                       className="h-3.5 w-3.5 text-emerald-400"
-                                      aria-label="Passed"
+                                      aria-label={t('passed')}
                                     />
                                   )}
                                   <span>{lvlLabel}</span>
@@ -427,7 +530,7 @@ export function DashboardPage() {
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#090714] px-2.5 py-1.5 text-xs font-semibold text-cyan-300 transition-colors hover:border-cyan-400/40 whitespace-nowrap shrink-0"
                         >
                           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>60s Lesson</span>
+                          <span>{t('sixtySecondLesson')}</span>
                         </button>
                       </div>
                     </article>
@@ -441,16 +544,16 @@ export function DashboardPage() {
           <section className="mt-7 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-white">
-                {sandboxTitle ? `Sandbox: ${sandboxTitle}` : 'Free Prompt Sandbox'}
+                {sandboxTitle ? `${t('sandbox')}: ${sandboxTitle}` : t('freeSandbox')}
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                Build or paste any study, coding, or internship prompt using the blocks below, then run it for a live AI reply and upgrade tips.
+                {t('sandboxSubtitle')}
               </p>
             </div>
 
             <AiPromptBox
               id="sandbox-prompt-editor"
-              ariaLabel="Free sandbox prompt editor"
+              ariaLabel={t('freeSandbox')}
               value={sandboxPrompt}
               onChange={(nextValue) => {
                 setSandboxPrompt(nextValue);
@@ -460,11 +563,11 @@ export function DashboardPage() {
                 void handleRunSandbox();
               }}
               isLoading={sandboxLoading}
-              loadingLabel="Running prompt in Sandbox and generating tips..."
-              placeholder="Paste a prompt from the Library, click a prompt block above, or write your own..."
+              loadingLabel={t('runningPrompt')}
+              placeholder={t('sandboxPlaceholder')}
               maxLength={2000}
-              submitTooltip="Run and judge"
-              submitAriaLabel="Run prompt in Sandbox"
+              submitTooltip={t('runInSandbox')}
+              submitAriaLabel={t('runInSandbox')}
               footerActions={
                 <button
                   type="button"
@@ -478,7 +581,7 @@ export function DashboardPage() {
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Clear</span>
+                  <span>{t('clear')}</span>
                 </button>
               }
             />
@@ -502,33 +605,33 @@ export function DashboardPage() {
                 )}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                   <div className="lg:col-span-2">
-                    <h3 className="text-xs font-semibold text-slate-300">AI Response</h3>
+                    <h3 className="text-xs font-semibold text-slate-300">{t('aiResponse')}</h3>
                     <div className="mt-2 rounded-xl border border-white/10 bg-[#090714] p-4 text-sm leading-relaxed text-slate-100 whitespace-pre-wrap">
                       {sandboxResult.aiOutput}
                     </div>
                   </div>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold text-slate-300">Prompt Strength</h3>
-                    <span className="text-sm font-bold tabular-nums text-cyan-300">
-                      {sandboxResult.promptStrengthScore} / 100
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
-                      style={{ width: `${sandboxResult.promptStrengthScore}%` }}
-                    />
-                  </div>
-                  <h4 className="mt-4 text-xs font-semibold text-violet-300">Coach Tips</h4>
-                  <ul className="mt-2 flex flex-col gap-2 text-xs leading-relaxed text-slate-300">
-                    {sandboxResult.tips.map((tip, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-cyan-400" aria-hidden="true">•</span>
-                        <span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold text-slate-300">{t('promptStrength')}</h3>
+                      <span className="text-sm font-bold tabular-nums text-cyan-300">
+                        {sandboxResult.promptStrengthScore} / 100
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                        style={{ width: `${sandboxResult.promptStrengthScore}%` }}
+                      />
+                    </div>
+                    <h4 className="mt-4 text-xs font-semibold text-violet-300">{t('coachTips')}</h4>
+                    <ul className="mt-2 flex flex-col gap-2 text-xs leading-relaxed text-slate-300">
+                      {sandboxResult.tips.map((tip, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="text-cyan-400" aria-hidden="true">•</span>
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               </div>
@@ -544,6 +647,11 @@ export function DashboardPage() {
           onClose={() => setLessonModalTrack(null)}
         />
       )}
+
+      <OnboardingModal
+        isOpen={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+      />
     </div>
   );
 }

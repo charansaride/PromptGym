@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Prompt Gym — Master Prompt Engineering",
+  "short_name": "PromptGym",
+  "description": "Master prompt engineering with interactive AI challenges, 6 tracks, real-time coaching, and iOS 26 Liquid Glass experience.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0A1F",
+  "theme_color": "#0B0A1F",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

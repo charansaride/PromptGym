@@ -471,10 +471,12 @@ function validateGeneratedChallenge(obj: unknown): obj is RawGeneratedChallenge 
 export async function generateChallenge(
   trackId: TrackId,
   level: ChallengeLevel,
-  recentTitles: string[] = []
+  recentTitles: string[] = [],
+  language: string = 'en'
 ): Promise<ChallengeResponsePayload> {
   const track = TRACKS.find((t) => t.id === trackId) || TRACKS[0];
   const safeLevel: ChallengeLevel = [1, 2, 3, 4].includes(level) ? level : 1;
+  const langName = language === 'te' ? 'Telugu' : language === 'hi' ? 'Hindi' : 'English';
 
   try {
     const ai = getAiClient();
@@ -493,7 +495,8 @@ Requirements:
   * Level 4 (Boss): 4 demanding rules combining multi-step reasoning, strict output, or safety defense.
 - Provide hints in 3 languages: English (hint), natural Hindi in Devanagari (hintHi), and natural Telugu in Telugu script (hintTe).
 - Provide a weak 4-8 word starter in demoPrompt and a crisp model answer in exampleStrongPrompt.
-- Never repeat any title from the recent titles list.`;
+- Never repeat any title from the recent titles list.
+- Write all hints, feedback, rules and explanations in ${langName}. Keep the learner's own prompt and any JSON keys exactly as written.`;
 
     const contents = `Track: ${track.name} (${track.subtitle})
 Focus Skills: ${track.focusSkills}
@@ -629,8 +632,11 @@ export function buildOfflineFallbackEvaluation(
   promptText: string,
   challenge: EvaluateChallengeContext,
   metrics: PromptMetrics,
-  friendlyReason: string
+  friendlyReason: string,
+  language: string = 'en'
 ): EvaluationResponsePayload {
+  const isTe = language === 'te';
+  const isHi = language === 'hi';
   const lower = promptText.toLowerCase();
   const hasLength = metrics.wordCount >= 18;
   const hasDetail = metrics.wordCount >= 32;
@@ -649,7 +655,11 @@ export function buildOfflineFallbackEvaluation(
     challenge.exampleStrongPrompt ||
     `Act as an expert guide. ${challenge.goal} Follow these rules: ${challenge.rules.join('; ')}. Keep the output clear and structured.`;
 
-  const notice = `${friendlyReason} — switched to the offline rubric evaluator and built-in Coach example so you can keep practicing without interruption.`;
+  const notice = isTe
+    ? `${friendlyReason} — అంతరాయం లేకుండా ప్రాక్టీస్ కొనసాగించడానికి ఆఫ్‌లైన్ రూబ్రిక్ మూల్యాంకనానికి మారారు.`
+    : isHi
+    ? `${friendlyReason} — बिना किसी रुकावट के अभ्यास जारी रखने के लिए ऑफ़लाइन रूब्रिक मूल्यांकन पर स्विच किया गया।`
+    : `${friendlyReason} — switched to the offline rubric evaluator and built-in Coach example so you can keep practicing without interruption.`;
 
   return {
     judge: {
@@ -665,32 +675,82 @@ export function buildOfflineFallbackEvaluation(
       lineCount: metrics.lineCount,
       feedback:
         metrics.wordCount === 0
-          ? 'Your prompt is empty—use the prompt blocks above to add a role, context, and output format.'
+          ? isTe
+            ? 'మీ ప్రాంప్ట్ ఖాళీగా ఉంది—పాత్ర, సందర్భం మరియు అవుట్‌పుట్ ఫార్మాట్ జోడించడానికి పై ప్రాంప్ట్ బ్లాక్‌లను ఉపయోగించండి.'
+            : isHi
+            ? 'आपका प्रॉम्प्ट खाली है—भूमिका, संदर्भ और आउटपुट प्रारूप जोड़ने के लिए ऊपर दिए गए प्रॉम्प्ट ब्लॉक का उपयोग करें।'
+            : 'Your prompt is empty—use the prompt blocks above to add a role, context, and output format.'
           : total >= 70
-          ? 'Solid structure! Your prompt includes clear direction and useful constraints for this mission.'
+          ? isTe
+            ? 'అద్భుతమైన నిర్మాణం! మీ ప్రాంప్ట్‌లో స్పష్టమైన మార్గదర్శకత్వం మరియు ఉపయోగకరమైన పరిమితులు ఉన్నాయి.'
+            : isHi
+            ? 'शानदार संरचना! आपके प्रॉम्प्ट में स्पष्ट दिशा और उपयोगी सीमाएँ शामिल हैं।'
+            : 'Solid structure! Your prompt includes clear direction and useful constraints for this mission.'
+          : isTe
+          ? 'మంచి ప్రారంభం—మీ ప్రాంప్ట్ కొద్దిగా చిన్నది లేదా మిషన్ నియమాల నుండి నిర్దిష్ట సందర్భం లేదా నిబంధనలు లేవు.'
+          : isHi
+          ? 'अच्छी शुरुआत—आपका प्रॉम्प्ट थोड़ा छोटा है या इसमें मिशन नियमों के अनुसार स्पष्ट संदर्भ या प्रारूप की कमी है।'
           : 'Good start—your prompt is a bit short or missing explicit context, format, or guardrails from the mission rules.',
       tip: !hasContext
-        ? 'Add who the audience is or assign AI a clear role in your first sentence.'
+        ? isTe
+          ? 'మొదటి వాక్యంలో ప్రేక్షకులెవరో జోడించండి లేదా AIకి స్పష్టమైన పాత్రను కేటాయించండి.'
+          : isHi
+          ? 'पहले वाक्य में लक्षित दर्शक जोड़ें या AI को एक स्पष्ट भूमिका सौंपें।'
+          : 'Add who the audience is or assign AI a clear role in your first sentence.'
         : !hasConstraints
-        ? 'Add a specific word count, tone rule, or output format like bullets, table, or JSON.'
+        ? isTe
+          ? 'నిర్దిష్ట పదాల సంఖ్య, శైలి నియమం లేదా బుల్లెట్లు, పట్టిక లేదా JSON వంటి అవుట్‌పుట్ ఫార్మాట్‌ను జోడించండి.'
+          : isHi
+          ? 'विशिष्ट शब्द सीमा, टोन नियम या बुलेट, टेबल या JSON जैसा आउटपुट प्रारूप जोड़ें।'
+          : 'Add a specific word count, tone rule, or output format like bullets, table, or JSON.'
+        : isTe
+        ? 'రూల్స్ చెక్‌లిస్ట్‌లోని ప్రతి అంశాన్ని సమీక్షించి స్పష్టంగా పేర్కొనండి.'
+        : isHi
+        ? 'नियम चेकलिस्ट के प्रत्येक बिंदु की दोबारा जाँच करें और उन्हें स्पष्ट रूप से संबोधित करें।'
         : 'Double-check every bullet in the Rules Checklist and address each explicitly.',
     },
     coach: {
       improvedPrompt,
-      whatChanged: [
-        'Defined an explicit role and target audience upfront.',
-        'Added concrete output format and length guardrails.',
-        'Covered every mission rule unambiguously.',
-      ],
-      whyItWorks:
-        'Giving AI the exact reader, tone, and structure removes guesswork so the first reply is immediately usable.',
+      whatChanged: isTe
+        ? [
+            'ప్రారంభంలోనే స్పష్టమైన పాత్ర మరియు లక్ష్య ప్రేక్షకులను నిర్వచించాము.',
+            'ఖచ్చితమైన అవుట్‌పుట్ ఫార్మాట్ మరియు పొడవు పరిమితులను జోడించాము.',
+            'ప్రతి మిషన్ నియమాన్ని స్పష్టంగా కవర్ చేసాము.',
+          ]
+        : isHi
+        ? [
+            'शुरुआत में ही एक स्पष्ट भूमिका और लक्षित दर्शक परिभाषित किए गए।',
+            'सटीक आउटपुट प्रारूप और लंबाई की सीमाएं जोड़ी गईं।',
+            'मिशन के हर नियम को स्पष्ट रूप से शामिल किया गया।',
+          ]
+        : [
+            'Defined an explicit role and target audience upfront.',
+            'Added concrete output format and length guardrails.',
+            'Covered every mission rule unambiguously.',
+          ],
+      whyItWorks: isTe
+        ? 'AIకి ఖచ్చితమైన పాఠకుడు, శైలి మరియు నిర్మాణాన్ని అందించడం అంచనాలను తొలగిస్తుంది, కాబట్టి మొదటి సమాధానం వెంటనే ఉపయోగపడుతుంది.'
+        : isHi
+        ? 'AI को सटीक पाठक, टोन और संरचना देने से पहला उत्तर तुरंत उपयोग के योग्य बनता है।'
+        : 'Giving AI the exact reader, tone, and structure removes guesswork so the first reply is immediately usable.',
     },
     learnerOutput:
       metrics.wordCount === 0
-        ? 'No prompt submitted yet.'
+        ? isTe
+          ? 'ఇంకా ప్రాంప్ట్ సమర్పించలేదు.'
+          : isHi
+          ? 'अभी तक कोई प्रॉम्प्ट सबमिट नहीं किया गया है।'
+          : 'No prompt submitted yet.'
+        : isTe
+        ? `మీ ${metrics.wordCount}-పదాల ప్రాంప్ట్ కోసం ఆఫ్‌లైన్ ప్రివ్యూ:\n• గుర్తించిన లక్ష్యం: ${challenge.title}\n• చిట్కా: కుడి వైపున ఉన్న కోచ్ ఉదాహరణతో మీ ప్రాంప్ట్‌ను సరిపోల్చండి.`
+        : isHi
+        ? `आपके ${metrics.wordCount}-शब्दों के प्रॉम्प्ट के लिए ऑफ़लाइन पूर्वावलोकन:\n• पहचाना गया लक्ष्य: ${challenge.title}\n• सुझाव: दाईं ओर कोच उदाहरण के साथ अपने प्रॉम्प्ट की तुलना करें।`
         : `Offline preview for your ${metrics.wordCount}-word prompt:\n• Goal detected: ${challenge.title}\n• Tip: Compare your prompt side-by-side with the Coach example on the right.`,
-    coachOutput:
-      'Built-in Coach preview: Structured prompts with clear Role, Context, Format, and Constraints consistently earn 80+ rubric scores and produce cleaner, copy-paste-ready AI replies.',
+    coachOutput: isTe
+      ? 'అంతర్నిర్మిత కోచ్ ప్రివ్యూ: స్పష్టమైన పాత్ర, సందర్భం, ఫార్మాట్ మరియు పరిమితులతో కూడిన నిర్మాణాత్మక ప్రాంప్ట్‌లు స్థిరంగా 80+ స్కోర్‌లను సంపాదిస్తాయి.'
+      : isHi
+      ? 'अंतर्निहित कोच पूर्वावलोकन: स्पष्ट भूमिका, संदर्भ, प्रारूप और सीमाओं वाले संरचित प्रॉम्प्ट लगातार 80+ स्कोर प्राप्त करते हैं।'
+      : 'Built-in Coach preview: Structured prompts with clear Role, Context, Format, and Constraints consistently earn 80+ rubric scores and produce cleaner, copy-paste-ready AI replies.',
     fallbackUsed: true,
     notice,
     fallbackMessage: notice,
@@ -699,7 +759,8 @@ export function buildOfflineFallbackEvaluation(
 
 export async function evaluatePromptPipeline(
   rawPrompt: string,
-  challenge: EvaluateChallengeContext
+  challenge: EvaluateChallengeContext,
+  language: string = 'en'
 ): Promise<EvaluationResponsePayload> {
   const promptText = rawPrompt.trim();
   const metrics = countPromptMetrics(promptText);
@@ -709,12 +770,15 @@ export async function evaluatePromptPipeline(
       '',
       challenge,
       { wordCount: 0, sentenceCount: 0, lineCount: 0 },
-      'Prompt input was empty'
+      'Prompt input was empty',
+      language
     );
   }
 
   try {
     const ai = getAiClient();
+    const langName = language === 'te' ? 'Telugu' : language === 'hi' ? 'Hindi' : 'English';
+    const langDirective = `Write all hints, feedback, rules and explanations in ${langName}. Keep the learner's own prompt and any JSON keys exactly as written.`;
 
     const judgeSystem = `You are the impartial Judge for "Prompt Gym", scoring a college student's prompt against a mission's goal and rules.
 Score each of the 5 criteria strictly from 0 to 20:
@@ -729,7 +793,8 @@ Calibration guide:
 - Decent beginner prompt covering 1-2 rules: total around 55-68.
 - Solid prompt covering most rules with context & format: total 72-86.
 - Exceptional prompt covering every rule cleanly: total 88-98.
-Provide 1-2 encouraging sentences in "feedback" and 1 high-impact next step in "tip".`;
+Provide 1-2 encouraging sentences in "feedback" and 1 high-impact next step in "tip".
+${langDirective}`;
 
     const judgeContents = `Mission Title: ${challenge.title}
 Skill Focus: ${challenge.skill}
@@ -764,7 +829,8 @@ Keep the rewritten prompt practical and concise (under 140 words).
 Return:
 - improvedPrompt: the upgraded prompt text
 - whatChanged: 2 to 3 crisp bullet strings explaining exact edits made
-- whyItWorks: 1-2 sentences explaining why these changes make AI output much better.`;
+- whyItWorks: 1-2 sentences explaining why these changes make AI output much better.
+${langDirective}`;
 
     const coachContents = `Mission Title: ${challenge.title}
 Mission Goal: ${challenge.goal}
@@ -847,13 +913,20 @@ ${promptText}
   } catch (err) {
     const friendly = formatFriendlyFallbackReason(err);
     console.warn(`[POST /api/evaluate] Using offline rubric evaluator (${friendly}).`);
-    return buildOfflineFallbackEvaluation(promptText, challenge, metrics, friendly);
+    return buildOfflineFallbackEvaluation(promptText, challenge, metrics, friendly, language);
   }
 }
 
-export async function runSandboxPrompt(promptText: string): Promise<SandboxResponsePayload> {
+export async function runSandboxPrompt(
+  promptText: string,
+  language: string = 'en'
+): Promise<SandboxResponsePayload> {
   const trimmed = promptText.trim();
   const metrics = countPromptMetrics(trimmed);
+  const isTe = language === 'te';
+  const isHi = language === 'hi';
+  const langName = isTe ? 'Telugu' : isHi ? 'Hindi' : 'English';
+  const langDirective = `Write all hints, feedback, rules and explanations in ${langName}. Keep the learner's own prompt and any JSON keys exactly as written.`;
 
   try {
     const ai = getAiClient();
@@ -892,7 +965,8 @@ export async function runSandboxPrompt(promptText: string): Promise<SandboxRespo
       `User Prompt:\n"""\n${trimmed}\n"""`,
       `You are Prompt Gym's Sandbox Assistant.
 1. Answer the user's prompt directly and helpfully (keep response concise unless more detail is requested).
-2. Rate the prompt strength 0-100 and give 2 quick, actionable tips to make it stronger.`,
+2. Rate the prompt strength 0-100 and give 2 quick, actionable tips to make it stronger.
+${langDirective}`,
       schema,
       validator
     );
@@ -911,14 +985,34 @@ export async function runSandboxPrompt(promptText: string): Promise<SandboxRespo
     const score = Math.min(90, 35 + (metrics.wordCount >= 15 ? 20 : 5) + (hasRole ? 15 : 0) + (hasFormat ? 15 : 0));
 
     return {
-      aiOutput: `${friendly}, so Sandbox ran an offline structure check on your ${metrics.wordCount}-word prompt instead of a live reply.`,
+      aiOutput: isTe
+        ? `${friendly}, ప్రత్యక్ష సమాధానానికి బదులుగా మీ ${metrics.wordCount}-పదాల ప్రాంప్ట్‌పై శాండ్‌బాక్స్ ఆఫ్‌లైన్ తనిఖీని నిర్వహించింది.`
+        : isHi
+        ? `${friendly}, लाइव उत्तर के बजाय आपके ${metrics.wordCount}-शब्दों के प्रॉम्प्ट पर सैंडबॉक्स ने ऑफ़लाइन संरचना जांच चलाई।`
+        : `${friendly}, so Sandbox ran an offline structure check on your ${metrics.wordCount}-word prompt instead of a live reply.`,
       promptStrengthScore: score,
       tips: [
         hasRole
-          ? 'Nice persona framing—try adding a specific word or bullet limit next.'
+          ? isTe
+            ? 'మంచి పాత్ర రూపకల్పన—తదుపరి నిర్దిష్ట పదం లేదా బుల్లెట్ పరిమితిని జోడించండి.'
+            : isHi
+            ? 'अच्छा रोल फ्रेमिंग—आगे एक विशिष्ट शब्द या बुलेट सीमा जोड़ने का प्रयास करें।'
+            : 'Nice persona framing—try adding a specific word or bullet limit next.'
+          : isTe
+          ? 'AI ఎవరిలా వ్యవహరించాలో చెప్పడానికి పాత్ర చిప్‌ను క్లిక్ చేయండి (ఉదాహరణకు, "సీనియర్ పైథాన్ ట్యూటర్‌గా వ్యవహరించండి").'
+          : isHi
+          ? 'AI को बताएं कि वह किसकी भूमिका निभाए (जैसे "वरिष्ठ पायथन शिक्षक की भूमिका निभाएं") इसके लिए रोल चिप पर क्लिक करें।'
           : 'Click the Role chip to tell AI who to act as (for example, "Act as a senior Python tutor.").',
         hasFormat
-          ? 'Great job specifying an output format—add an Example block if you want tighter style control.'
+          ? isTe
+            ? 'అవుట్‌పుట్ ఫార్మాట్‌ను పేర్కొనడంలో గొప్ప పని—కచ్చితమైన శైలి నియంత్రణ కోసం ఉదాహరణ బ్లాక్‌ను జోడించండి.'
+            : isHi
+            ? 'आउटपुट प्रारूप निर्दिष्ट करने का बहुत अच्छा काम किया—कड़े शैली नियंत्रण के लिए एक उदाहरण ब्लॉक जोड़ें।'
+            : 'Great job specifying an output format—add an Example block if you want tighter style control.'
+          : isTe
+          ? 'బుల్లెట్ పాయింట్లు, మార్క్‌డౌన్ పట్టిక లేదా JSON కోసం అడగడానికి ఫార్మాట్ చిప్‌ను క్లిక్ చేయండి.'
+          : isHi
+          ? 'बुलेट पॉइंट, मार्कडाउन टेबल या JSON मांगने के लिए प्रारूप चिप पर क्लिक करें।'
           : 'Click the Format chip to ask for bullet points, a Markdown table, or JSON.',
       ],
       fallbackUsed: true,

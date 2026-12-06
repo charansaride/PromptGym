@@ -21,6 +21,7 @@ export interface UserProfileData {
   streakDays: number;
   lastPracticeDate: string;
   completedCount: number;
+  language?: string;
 }
 
 export interface ChallengeProgressRecord {
@@ -252,6 +253,7 @@ export async function loadOrCreateGoogleProgress(
         streakDays: Number(data.streakDays || 0),
         lastPracticeDate: String(data.lastPracticeDate || ''),
         completedCount: Number(data.completedCount || 0),
+        language: data.language ? String(data.language) : undefined,
       };
       if (profile.displayName !== safeName || profile.email !== safeEmail) {
         await updateDoc(userDocRef, {
@@ -556,6 +558,20 @@ export async function toggleTemplateBookmark(
   }
 
   return nextState;
+}
+
+export async function updateUserLanguage(uid: string, language: string): Promise<void> {
+  const safeUid = sanitizeId(uid, 128);
+  if (!safeUid || safeUid === 'guest') return;
+  const userDocRef = doc(db, 'users', safeUid);
+  try {
+    await updateDoc(userDocRef, {
+      language,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${safeUid}`);
+  }
 }
 
 export async function saveUserPrompt(

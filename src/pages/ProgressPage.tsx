@@ -6,22 +6,33 @@ import {
   ChevronDown,
   ChevronUp,
   Flame,
+  GitCompare,
   Lock,
   RotateCcw,
   Trophy,
   XCircle,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
+import { LeaderboardSection } from '../components/LeaderboardSection';
+import { AttemptCompareModal } from '../components/AttemptCompareModal';
 import { useAuth } from '../context/AuthContext';
 import { getRankForXp } from '../data/curriculum';
 import { ChallengeLevel, TRACKS } from '../data/tracksAndChallenges';
 import { computeFiveSkillAverages, getTrackLevelStats } from '../lib/learningHelpers';
+import { ACHIEVEMENTS } from '../lib/achievements';
+import { AttemptRecord } from '../lib/progressStore';
 
 export function ProgressPage() {
   const { mode, progress, resetGuestProgress } = useAuth();
   const navigate = useNavigate();
   const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [trackFilter, setTrackFilter] = useState<string>('All');
+
+  // Comparison state
+  const [compareAttemptA, setCompareAttemptA] = useState<AttemptRecord | null>(null);
+  const [compareAttemptB, setCompareAttemptB] = useState<AttemptRecord | null>(null);
+  const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
 
   const rank = getRankForXp(progress.profile.xp);
   const rankProgressPercent = useMemo(() => {
@@ -43,32 +54,11 @@ export function ProgressPage() {
 
   const passedCount = Object.values(progress.challengeProgress).filter((c) => c.completed).length;
   const highestScore = progress.attempts.reduce((max, a) => Math.max(max, a.score), 0);
-  const hasPassedAny = passedCount >= 1 || highestScore >= 70;
 
-  // The 3 core Prompt Gym badges requested
-  const badges = [
-    {
-      id: 'first-pass',
-      title: 'First Pass',
-      description: 'Score 70 or higher on your first Prompt Gym challenge.',
-      unlocked: hasPassedAny,
-      icon: CheckCircle2,
-    },
-    {
-      id: 'five-day-streak',
-      title: '5-Day Streak',
-      description: 'Practice prompting 5 days in a row.',
-      unlocked: progress.profile.streakDays >= 5,
-      icon: Flame,
-    },
-    {
-      id: 'prompt-master',
-      title: 'Prompt Master',
-      description: 'Pass 12+ challenges or reach Prompt Pro rank (750 XP).',
-      unlocked: passedCount >= 12 || progress.profile.xp >= 750,
-      icon: Trophy,
-    },
-  ];
+  const filteredAttempts = useMemo(() => {
+    if (trackFilter === 'All') return progress.attempts;
+    return progress.attempts.filter((a) => a.challengeId.startsWith(trackFilter));
+  }, [progress.attempts, trackFilter]);
 
   const formatDate = (iso: string) => {
     try {
@@ -91,7 +81,7 @@ export function ProgressPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Your Progress
+              Your Progress &amp; Achievements
             </h1>
             <p className="mt-1 text-sm text-slate-400">
               {mode === 'google'
@@ -137,62 +127,84 @@ export function ProgressPage() {
           )}
         </div>
 
-        {/* 3 Badges Section (First Pass, 5-Day Streak, Prompt Master) */}
+        {/* 12 Achievements with Progress Bars */}
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Badges</h2>
+            <h2 className="text-sm font-semibold text-white">Achievements &amp; Badges</h2>
             <span className="text-xs tabular-nums text-slate-400">
-              {badges.filter((b) => b.unlocked).length} / {badges.length} unlocked
+              {ACHIEVEMENTS.filter((ach) => ach.getProgress(progress) >= ach.maxProgress).length} / {ACHIEVEMENTS.length} unlocked
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {badges.map((badge) => {
-              const Icon = badge.icon;
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {ACHIEVEMENTS.map((ach) => {
+              const current = ach.getProgress(progress);
+              const unlocked = current >= ach.maxProgress;
+              const percent = Math.min(100, Math.round((current / ach.maxProgress) * 100));
+
               return (
                 <div
-                  key={badge.id}
-                  className={`rounded-xl border p-4 transition-colors ${
-                    badge.unlocked
-                      ? 'border-cyan-400/45 bg-violet-950/30'
-                      : 'border-white/10 bg-[#090714]/70 opacity-75'
+                  key={ach.id}
+                  className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
+                    unlocked
+                      ? 'border-cyan-400/50 bg-gradient-to-br from-violet-950/40 to-cyan-950/20 shadow-md'
+                      : 'border-white/10 bg-[#090714]/80 opacity-80'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={`h-5 w-5 ${
-                          badge.unlocked ? 'text-cyan-300' : 'text-slate-500'
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-2xl">{ach.icon}</span>
+                        <span className="text-sm font-bold text-white">{ach.title}</span>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                          unlocked ? 'text-emerald-400' : 'text-slate-500'
                         }`}
-                        aria-hidden="true"
-                      />
-                      <span className="text-sm font-bold text-white">{badge.title}</span>
+                      >
+                        {unlocked ? (
+                          <>
+                            <Award className="h-3 w-3" aria-hidden="true" />
+                            <span>Unlocked</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            <span>{current}/{ach.maxProgress}</span>
+                          </>
+                        )}
+                      </span>
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                        badge.unlocked ? 'text-emerald-400' : 'text-slate-500'
-                      }`}
-                    >
-                      {badge.unlocked ? (
-                        <>
-                          <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Unlocked</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Locked</span>
-                        </>
-                      )}
-                    </span>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                      {ach.description}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                    {badge.description}
-                  </p>
+
+                  <div className="mt-4">
+                    <div className="flex justify-between text-[10px] text-slate-400">
+                      <span>Progress</span>
+                      <span className="tabular-nums">{percent}%</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          unlocked
+                            ? 'bg-gradient-to-r from-emerald-500 to-cyan-400'
+                            : 'bg-gradient-to-r from-violet-600 to-cyan-500'
+                        }`}
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
+        </section>
+
+        {/* Global Leaderboard Section */}
+        <section className="mt-6">
+          <LeaderboardSection />
         </section>
 
         {/* Rank & 5-Skill Averages */}
@@ -268,7 +280,7 @@ export function ProgressPage() {
           </section>
         </div>
 
-        {/* Best Scores Across All 6 Tracks and Levels 1-4 */}
+        {/* Best Scores Across Tracks & Levels */}
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
           <h2 className="text-sm font-semibold text-white">
             Best Scores Across All Tracks &amp; Levels
@@ -334,21 +346,50 @@ export function ProgressPage() {
           </div>
         </section>
 
-        {/* Attempt History with Prompt, Score, Pass/Fail Colour Coding & Feedback */}
+        {/* Attempt History with Track Filter & Compare Modal Trigger */}
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Attempt History</h2>
-            <span className="text-xs tabular-nums text-slate-400">
-              {progress.attempts.length} logged
-            </span>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Attempt History</h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Filter by track, tap any attempt to inspect, or select two for side-by-side comparison.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={trackFilter}
+                onChange={(e) => setTrackFilter(e.target.value)}
+                className="rounded-xl border border-white/15 bg-[#090714] px-3 py-2 text-xs font-semibold text-white focus:border-cyan-400 focus:outline-none"
+              >
+                <option value="All">All Tracks ({progress.attempts.length})</option>
+                {TRACKS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+
+              {progress.attempts.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompareAttemptA(progress.attempts[1]);
+                    setCompareAttemptB(progress.attempts[0]);
+                    setIsCompareOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/30 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-950/60"
+                >
+                  <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Compare Latest 2</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          {progress.attempts.length === 0 ? (
+          {filteredAttempts.length === 0 ? (
             <div className="mt-4 rounded-xl border border-white/5 bg-[#090714]/60 p-8 text-center">
-              <p className="text-sm font-medium text-slate-200">No scored prompts yet</p>
-              <p className="mt-1 text-xs text-slate-400">
-                Complete your first challenge to see your prompts, scores, and Coach feedback here.
-              </p>
+              <p className="text-sm font-medium text-slate-200">No scored prompts found for this filter</p>
               <Link
                 to="/challenge"
                 className="mt-4 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
@@ -358,7 +399,7 @@ export function ProgressPage() {
             </div>
           ) : (
             <div className="mt-4 divide-y divide-white/10">
-              {progress.attempts.map((attempt) => {
+              {filteredAttempts.map((attempt) => {
                 const isExpanded = expandedAttemptId === attempt.id;
                 const passed = attempt.score >= 70;
                 const isClose = attempt.score >= 50 && attempt.score < 70;
@@ -407,7 +448,6 @@ export function ProgressPage() {
                       </div>
                     </button>
 
-                    {/* Prompt & Feedback summary visible on expand (or clean compact preview) */}
                     <div className="mt-2.5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                       <p className="line-clamp-2 text-slate-300">
                         <span className="font-semibold text-slate-400">Prompt: </span>
@@ -420,13 +460,26 @@ export function ProgressPage() {
                     </div>
 
                     {isExpanded && (
-                      <div className="mt-3 rounded-xl border border-white/10 bg-[#090714] p-4 text-xs">
-                        <p className="font-semibold text-slate-300">Full Prompt</p>
-                        <p className="mt-1 whitespace-pre-wrap font-mono leading-relaxed text-slate-200">
+                      <div className="mt-3 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#090714] p-4 text-xs">
+                        <div className="flex items-center justify-between">
+                          <p className="font-semibold text-slate-300">Full Prompt</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompareAttemptA(attempt);
+                              setCompareAttemptB(progress.attempts[0]);
+                              setIsCompareOpen(true);
+                            }}
+                            className="text-cyan-300 underline hover:text-cyan-200"
+                          >
+                            Compare with latest attempt
+                          </button>
+                        </div>
+                        <pre className="whitespace-pre-wrap font-mono leading-relaxed text-slate-200">
                           {attempt.promptText}
-                        </p>
-                        <p className="mt-3 font-semibold text-cyan-300">Coach Feedback</p>
-                        <p className="mt-1 leading-relaxed text-slate-300">
+                        </pre>
+                        <p className="font-semibold text-cyan-300">Coach Feedback</p>
+                        <p className="leading-relaxed text-slate-300">
                           {attempt.feedbackSummary}
                         </p>
                       </div>
@@ -438,6 +491,13 @@ export function ProgressPage() {
           )}
         </section>
       </main>
+
+      <AttemptCompareModal
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        attemptA={compareAttemptA}
+        attemptB={compareAttemptB}
+      />
     </div>
   );
 }

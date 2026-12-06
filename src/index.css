@@ -1,15 +1,174 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
+:root {
+  --bg-mesh-1: rgba(205, 184, 255, 0.6);
+  --bg-mesh-2: rgba(255, 217, 199, 0.5);
+  --bg-mesh-3: rgba(191, 216, 255, 0.5);
+  --bg-mesh-4: rgba(255, 196, 225, 0.5);
+  --surface-clear: rgba(255, 255, 255, 0.08);
+  --surface-regular: rgba(255, 255, 255, 0.16);
+  --surface-tinted: rgba(124, 77, 255, 0.08);
+  --border-specular: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.1) 100%);
+  --text-primary: #1C1B33;
+  --text-muted: #6B6A85;
+
+  /* Glass Scrollbar Tokens - Light Theme */
+  --scrollbar-thumb: rgba(60, 40, 120, 0.25);
+  --scrollbar-thumb-hover: rgba(60, 40, 120, 0.45);
+  --scrollbar-border: rgba(255, 255, 255, 0.55);
+}
+
+:root[data-theme="dark"] {
+  --bg-mesh-1: rgba(124, 77, 255, 0.35);
+  --bg-mesh-2: rgba(34, 211, 238, 0.25);
+  --bg-mesh-3: rgba(255, 122, 184, 0.25);
+  --bg-mesh-4: rgba(79, 70, 229, 0.3);
+  --surface-clear: rgba(255, 255, 255, 0.04);
+  --surface-regular: rgba(255, 255, 255, 0.08);
+  --surface-tinted: rgba(124, 77, 255, 0.15);
+  --border-specular: linear-gradient(135deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.05) 100%);
+  --text-primary: #FFFFFF;
+  --text-muted: #94A3B8;
+
+  /* Glass Scrollbar Tokens - Dark Theme */
+  --scrollbar-thumb: rgba(255, 255, 255, 0.28);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.50);
+  --scrollbar-border: rgba(255, 255, 255, 0.18);
+}
+
+/* Reduce Glass Effects: plain semi-transparent bar */
+:root[data-reduce-glass="true"] {
+  --scrollbar-thumb: rgba(60, 40, 120, 0.55);
+  --scrollbar-thumb-hover: rgba(60, 40, 120, 0.75);
+  --scrollbar-border: transparent;
+}
+
+:root[data-theme="dark"][data-reduce-glass="true"] {
+  --scrollbar-thumb: rgba(255, 255, 255, 0.50);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.75);
+  --scrollbar-border: transparent;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --scrollbar-thumb: rgba(60, 40, 120, 0.55);
+    --scrollbar-thumb-hover: rgba(60, 40, 120, 0.75);
+    --scrollbar-border: transparent;
+  }
+  :root[data-theme="dark"] {
+    --scrollbar-thumb: rgba(255, 255, 255, 0.50);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.75);
+    --scrollbar-border: transparent;
+  }
+}
+
+/* Universal Scrollbar Architecture */
+html,
+body,
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: auto;
+}
+
+html.is-scrolling,
+html.is-scrolling *,
+*:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* WebKit (Chrome, Edge, Safari) Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background-color: transparent;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+
+::-webkit-scrollbar:hover {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece {
+  background: transparent !important;
+  border: none !important;
+  margin: 0;
+}
+
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              width 0.2s ease,
+              height 0.2s ease;
+}
+
+/* Fade in while scrolling or on hover */
+html.is-scrolling ::-webkit-scrollbar-thumb,
+html.is-scrolling::-webkit-scrollbar-thumb,
+*:hover::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb);
+  border-color: var(--scrollbar-border);
+}
+
+/* On thumb hover: brighten and widen to 8px */
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 @layer base {
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #090714;
-    color: #f1f5f9;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.01em;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    letter-spacing: normal;
   }
+}
+
+.glass-clear {
+  background-color: var(--surface-clear);
+  backdrop-filter: blur(14px) saturate(170%) brightness(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(1.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -1px 0 rgba(255, 255, 255, 0.1), 0 8px 28px rgba(40, 20, 90, 0.1);
+}
+
+.glass-regular {
+  background-color: var(--surface-regular);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 12px 36px rgba(40, 20, 90, 0.12);
+}
+
+.glass-tinted {
+  background-color: var(--surface-tinted);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(124, 77, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 10px 30px rgba(124, 77, 255, 0.15);
 }
 
 @keyframes fadeInUp {
@@ -23,22 +182,69 @@
   }
 }
 
+@keyframes blob {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -50px) scale(1.1);
+  }
+  66% {
+    transform: translate(-20px, 20px) scale(0.9);
+  }
+}
+
+.animate-blob {
+  animation: blob 22s infinite cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.animation-delay-2000 {
+  animation-delay: 2s;
+}
+
+.animation-delay-4000 {
+  animation-delay: 4s;
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-fade-in-up-delay-1 {
-  animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
-}
-
-.animate-fade-in-up-delay-2 {
-  animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in-up,
-  .animate-fade-in-up-delay-1,
-  .animate-fade-in-up-delay-2 {
+  .animate-blob,
+  .animate-fade-in-up {
     animation: none;
   }
+}
+
+/* Multi-language Typography & Line-height Enhancements */
+html[lang="te"] {
+  font-family: 'Noto Sans Telugu', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+html[lang="hi"] {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+html[lang="te"] body,
+html[lang="hi"] body {
+  line-height: 1.6;
+}
+
+html[lang="te"] h1,
+html[lang="te"] h2,
+html[lang="te"] h3,
+html[lang="te"] p,
+html[lang="te"] span,
+html[lang="te"] button,
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] h3,
+html[lang="hi"] p,
+html[lang="hi"] span,
+html[lang="hi"] button {
+  line-height: 1.55;
+  overflow-wrap: break-word;
 }

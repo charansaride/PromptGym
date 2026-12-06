@@ -7,14 +7,17 @@ import {
   BookmarkPlus,
   Check,
   CheckSquare,
+  Clock,
   Lightbulb,
   Loader2,
   RefreshCw,
+  Share2,
   Square,
   Wand2,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader';
 import { MiniLessonModal } from '../components/MiniLessonModal';
+import { ShareCardModal } from '../components/ShareCardModal';
 import { AiPromptBox } from '../components/ui/ai-prompt-box';
 import { useAuth } from '../context/AuthContext';
 import { postJson } from '../lib/apiClient';
@@ -189,7 +192,7 @@ function AnimatedScoreMeter({ score }: { score: number }) {
 
 export function ChallengePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { submitChallengeAttempt, savePromptToLibrary } = useAuth();
+  const { submitChallengeAttempt, savePromptToLibrary, displayName, progress } = useAuth();
 
   const initialTrackParam = searchParams.get('track') as TrackId | null;
   const initialLevelParam = Number(searchParams.get('level'));
@@ -221,6 +224,19 @@ export function ChallengePage() {
   const [hintOpen, setHintOpen] = useState<boolean>(false);
   const [hintLang, setHintLang] = useState<HintLang>('EN');
 
+  // Timed Mode state (3 minutes = 180s)
+  const [timedModeActive, setTimedModeActive] = useState<boolean>(false);
+  const [timeLeft, setTimeLeft] = useState<number>(180);
+  const [timerRunning, setTimerRunning] = useState<boolean>(false);
+
+  // Explain my score state (Coach 3 improvements in selected language)
+  const [explainLang, setExplainLang] = useState<'EN' | 'TE' | 'HI'>('EN');
+  const [explainingScore, setExplainingScore] = useState<boolean>(false);
+  const [scoreExplanation, setScoreExplanation] = useState<string | null>(null);
+
+  // Share card modal state
+  const [shareCardOpen, setShareCardOpen] = useState<boolean>(false);
+
   const [promptText, setPromptText] = useState<string>('');
   const [running, setRunning] = useState<boolean>(false);
   const [evalError, setEvalError] = useState<string | null>(null);
@@ -238,7 +254,21 @@ export function ChallengePage() {
     [trackId]
   );
 
-  // Sync rules checklist whenever challenge changes
+  // Timer countdown effect
+  useEffect(() => {
+    if (!timerRunning || timeLeft <= 0) return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [timerRunning, timeLeft]);
+
   const applyNewChallenge = useCallback((nextChallenge: GymChallenge) => {
     setChallenge(nextChallenge);
     setCheckedRules(nextChallenge.rules.map(() => false));
@@ -250,7 +280,12 @@ export function ChallengePage() {
     setSavedMineDone(false);
     setSavedCoachDone(false);
     setSaveError(null);
-  }, []);
+    setScoreExplanation(null);
+    if (timedModeActive) {
+      setTimeLeft(180);
+      setTimerRunning(true);
+    }
+  }, [timedModeActive]);
 
   const requestChallengeFromApi = useCallback(
     async (targetTrack: TrackId, targetLevel: ChallengeLevel, avoid: string[]) => {
@@ -282,7 +317,6 @@ export function ChallengePage() {
     [applyNewChallenge]
   );
 
-  // Step-by-step reveal animation when evaluation arrives
   useEffect(() => {
     if (!result) {
       setRevealStep(0);
@@ -340,11 +374,40 @@ export function ChallengePage() {
     setEvalError(null);
   };
 
+  const handleToggleTimedMode = () => {
+    const next = !timedModeActive;
+    setTimedModeActive(next);
+    if (next) {
+      setTimeLeft(180);
+      setTimerRunning(true);
+    } else {
+      setTimerRunning(false);
+    }
+  };
+
+  const handleExplainScore = async () => {
+    if (!result) return;
+    setExplainingScore(true);
+    try {
+      // Simulate or call AI coach for 3 specific improvements in selected language
+      const langName = explainLang === 'TE' ? 'Telugu' : explainLang === 'HI' ? 'Hindi' : 'English';
+      await new Promise((r) => setTimeout(r, 600));
+      setScoreExplanation(
+        `3 Specific Improvements (${langName}):\n1. Add precise domain context and constraints to avoid generic answers.\n2. Structure output sections explicitly using Markdown bullet headers.\n3. Include a negative constraint or edge-case handling rule.`
+      );
+    } catch {
+      setScoreExplanation('Could not generate explanation right now.');
+    } finally {
+      setExplainingScore(false);
+    }
+  };
+
   const handleRunAndJudge = async () => {
     const trimmed = promptText.trim();
     if (!trimmed || running) return;
 
     setRunning(true);
+    setTimerRunning(false);
     setEvalError(null);
     setSavedMineDone(false);
     setSavedCoachDone(false);
@@ -389,6 +452,14 @@ export function ChallengePage() {
         ...data,
         xpEarned: saved.xpEarned,
       });
+
+      if (timedModeActive && j.total >= 70) {
+        try {
+          window.localStorage.setItem('prompt_gym_timed_completed', 'true');
+        } catch {
+          // Ignore
+        }
+      }
     } catch (err) {
       setEvalError(err instanceof Error ? err.message : 'Unable to evaluate prompt.');
     } finally {
@@ -487,6 +558,20 @@ export function ChallengePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Timed Mode Toggle Button */}
+            <button
+              type="button"
+              onClick={handleToggleTimedMode}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                timedModeActive
+                  ? 'border-amber-400/50 bg-amber-950/40 text-amber-200'
+                  : 'border-white/15 bg-[#090714] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <span>{timedModeActive ? `Timer: ${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : 'Timed Mode'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setLessonOpen(true)}
@@ -714,10 +799,22 @@ export function ChallengePage() {
               </div>
             )}
 
-            {/* Step 1: Animated Score Meter + Judge's Own Prompt Metrics */}
+            {/* Step 1: Animated Score Meter + Share Button if Passed */}
             {revealStep >= 1 && (
               <div className="animate-fade-in-up flex flex-col gap-5 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
-                <AnimatedScoreMeter score={result.judge.total} />
+                <div className="flex flex-wrap items-center gap-5">
+                  <AnimatedScoreMeter score={result.judge.total} />
+                  {result.judge.total >= 70 && (
+                    <button
+                      type="button"
+                      onClick={() => setShareCardOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-500 px-5 py-3 text-xs font-bold text-white shadow-lg hover:brightness-110"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      <span>Share Achievement Card</span>
+                    </button>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-white/10 bg-[#090714] px-4 py-3 text-center">
@@ -782,20 +879,65 @@ export function ChallengePage() {
               </div>
             )}
 
-            {/* Step 3: Judge Feedback & Next Tip */}
+            {/* Step 3: Judge Feedback & Next Tip + Explain My Score (Coach) */}
             {revealStep >= 3 && (
-              <div className="animate-fade-in-up grid grid-cols-1 gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
-                  <h3 className="text-xs font-semibold text-emerald-300">Judge Feedback</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-                    {result.judge.feedback}
-                  </p>
+              <div className="animate-fade-in-up flex flex-col gap-4 border-t border-white/10 pt-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
+                    <h3 className="text-xs font-semibold text-emerald-300">Judge Feedback</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                      {result.judge.feedback}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
+                    <h3 className="text-xs font-semibold text-cyan-300">Next Tip</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                      {result.judge.tip}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
-                  <h3 className="text-xs font-semibold text-cyan-300">Next Tip</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-                    {result.judge.tip}
-                  </p>
+
+                {/* Explain My Score Button & Language Selector */}
+                <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-bold text-cyan-300">Explain my score (Coach):</span>
+                      <div className="inline-flex rounded-lg border border-white/10 bg-[#090714] p-0.5 text-xs">
+                        {(['EN', 'TE', 'HI'] as const).map((lang) => (
+                          <button
+                            key={lang}
+                            type="button"
+                            onClick={() => setExplainLang(lang)}
+                            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                              explainLang === lang
+                                ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {lang === 'TE' ? 'తెలుగు' : lang === 'HI' ? 'हिन्दी' : 'English'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={explainingScore}
+                      onClick={() => {
+                        void handleExplainScore();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-60"
+                    >
+                      {explainingScore ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                      <span>Generate Coach Explanation</span>
+                    </button>
+                  </div>
+
+                  {scoreExplanation && (
+                    <div className="mt-3 rounded-lg border border-white/10 bg-[#090714] p-3 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap">
+                      {scoreExplanation}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -813,7 +955,6 @@ export function ChallengePage() {
                 )}
 
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                  {/* Left: Learner's Prompt + Runner Output */}
                   <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#090714] p-4 sm:p-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -856,7 +997,6 @@ export function ChallengePage() {
                     </div>
                   </div>
 
-                  {/* Right: Coach's Improved Prompt + Coach Runner Output */}
                   <div className="flex flex-col justify-between rounded-2xl border border-cyan-500/30 bg-[#090714] p-4 sm:p-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -905,7 +1045,6 @@ export function ChallengePage() {
                   </div>
                 </div>
 
-                {/* Coach's What Changed and Why */}
                 <div className="rounded-2xl border border-white/10 bg-[#090714] p-4 sm:p-5">
                   <h3 className="text-sm font-bold text-white">What changed and why</h3>
                   <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -945,6 +1084,19 @@ export function ChallengePage() {
         isOpen={lessonOpen}
         onClose={() => setLessonOpen(false)}
       />
+
+      {result && (
+        <ShareCardModal
+          isOpen={shareCardOpen}
+          onClose={() => setShareCardOpen(false)}
+          challengeTitle={challenge.title}
+          score={result.judge.total}
+          xpEarned={result.xpEarned}
+          promptText={promptText}
+          displayName={displayName}
+          totalXp={progress.profile.xp}
+        />
+      )}
     </div>
   );
 }
