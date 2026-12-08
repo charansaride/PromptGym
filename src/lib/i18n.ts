@@ -247,6 +247,33 @@ export interface TranslationDictionary {
   strongPrompt: string;
   whyItWorksMini: string;
   gotIt: string;
+
+  // Extra UI helpers
+  beginner: string;
+  student: string;
+  developer: string;
+  teacher: string;
+  settings: string;
+  themeAuto: string;
+  themeLight: string;
+  themeDark: string;
+  dataStorage: string;
+  exportData: string;
+  importData: string;
+  clearDataOnDevice: string;
+  signInWithGoogle: string;
+  resetProgress: string;
+  feedback: string;
+  learningTracks: string;
+  track: string;
+  passedCount: string;
+  l4Boss: string;
+  level: string;
+  sixtySecondLesson: string;
+  sandbox: string;
+  runningPrompt: string;
+  sandboxPlaceholder: string;
+  runInSandbox: string;
 }
 
 export type TranslationKey = keyof TranslationDictionary;
@@ -486,6 +513,32 @@ export const DICTIONARIES: Record<LanguageCode, TranslationDictionary> = {
     strongPrompt: 'Stronger Prompt',
     whyItWorksMini: 'Why it works',
     gotIt: "Got it, let's practice",
+
+    beginner: 'Beginner',
+    student: 'Student',
+    developer: 'Developer',
+    teacher: 'Teacher',
+    settings: 'Settings',
+    themeAuto: 'Auto',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    dataStorage: 'Data & Storage',
+    exportData: 'Export my progress',
+    importData: 'Import progress backup',
+    clearDataOnDevice: 'Clear data on this device',
+    signInWithGoogle: 'Sign in with Google',
+    resetProgress: 'Reset progress',
+    feedback: 'Send feedback',
+    learningTracks: 'Learning Tracks',
+    track: 'Track',
+    passedCount: 'passed',
+    l4Boss: 'L4 Boss',
+    level: 'Level',
+    sixtySecondLesson: '60s Lesson',
+    sandbox: 'Sandbox',
+    runningPrompt: 'Running prompt with Gemini...',
+    sandboxPlaceholder: 'Write any prompt here to test how the AI model responds...',
+    runInSandbox: 'Run in Sandbox',
   },
   te: {
     appName: 'ప్రాంప్ట్ జిమ్',
@@ -721,6 +774,32 @@ export const DICTIONARIES: Record<LanguageCode, TranslationDictionary> = {
     strongPrompt: 'బలమైన ప్రాంప్ట్',
     whyItWorksMini: 'ఇది ఎందుకు పనిచేస్తుంది',
     gotIt: 'అర్థమైంది, సాధన చేద్దాం',
+
+    beginner: 'ప్రారంభకుడు',
+    student: 'విద్యార్థి',
+    developer: 'డెవలపర్',
+    teacher: 'ఉపాధ్యాయుడు',
+    settings: 'సెట్టింగ్‌లు',
+    themeAuto: 'ఆటో',
+    themeLight: 'లైట్',
+    themeDark: 'డార్క్',
+    dataStorage: 'డేటా & నిల్వ',
+    exportData: 'పురోగతిని ఎగుమతి చేయండి',
+    importData: 'బ్యాకప్‌ను దిగుమతి చేయండి',
+    clearDataOnDevice: 'ఈ పరికరంలో డేటాను క్లియర్ చేయండి',
+    signInWithGoogle: 'Googleతో సైన్ ఇన్ చేయండి',
+    resetProgress: 'పురోగతిని రీసెట్ చేయండి',
+    feedback: 'అభిప్రాయాన్ని పంపండి',
+    learningTracks: 'లెర్నింగ్ ట్రాక్‌లు',
+    track: 'ట్రాక్',
+    passedCount: 'పూర్తయింది',
+    l4Boss: 'L4 బాస్',
+    level: 'స్థాయి',
+    sixtySecondLesson: '60సె పాఠం',
+    sandbox: 'శాండ్‌బాక్స్',
+    runningPrompt: 'జెమినితో ప్రాంప్ట్ నడుస్తోంది...',
+    sandboxPlaceholder: 'AI మోడల్ ఎలా స్పందిస్తుందో పరీక్షించడానికి ఇక్కడ ఏదైనా ప్రాంప్ట్ రాయండి...',
+    runInSandbox: 'శాండ్‌బాక్స్‌లో అమలు చేయండి',
   },
   hi: {
     appName: 'प्रॉम्प्ट जिम',
@@ -956,6 +1035,32 @@ export const DICTIONARIES: Record<LanguageCode, TranslationDictionary> = {
     strongPrompt: 'मजबूत प्रॉम्प्ट',
     whyItWorksMini: 'यह क्यों काम करता है',
     gotIt: 'समझ गया, अभ्यास शुरू करें',
+
+    beginner: 'शुरुआती',
+    student: 'छात्र',
+    developer: 'डेवलपर',
+    teacher: 'शिक्षक',
+    settings: 'सेटिंग्स',
+    themeAuto: 'ऑटो',
+    themeLight: 'लाइट',
+    themeDark: 'डार्क',
+    dataStorage: 'डेटा और स्टोरेज',
+    exportData: 'मेरी प्रगति निर्यात करें',
+    importData: 'प्रगति बैकअप आयात करें',
+    clearDataOnDevice: 'इस डिवाइस पर डेटा साफ़ करें',
+    signInWithGoogle: 'Google से साइन इन करें',
+    resetProgress: 'प्रगति रीसेट करें',
+    feedback: 'प्रतिक्रिया भेजें',
+    learningTracks: 'लर्निंग ट्रैक्स',
+    track: 'ट्रैक',
+    passedCount: 'पास',
+    l4Boss: 'L4 बॉस',
+    level: 'स्तर',
+    sixtySecondLesson: '60सेकंड पाठ',
+    sandbox: 'सैंडबॉक्स',
+    runningPrompt: 'जेमिनी के साथ प्रॉम्प्ट चल रहा है...',
+    sandboxPlaceholder: 'एआई मॉडल कैसे प्रतिक्रिया देता है यह जांचने के लिए यहां कोई भी प्रॉम्प्ट लिखें...',
+    runInSandbox: 'सैंडबॉक्स में चलाएं',
   },
 };
 

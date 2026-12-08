@@ -11,7 +11,7 @@ interface LeaderboardUser {
 }
 
 export function LeaderboardSection() {
-  const { mode, firebaseUser, progress } = useAuth();
+  const { mode, firebaseUser, progress, t, formatNumberValue } = useAuth();
   const [users, setUsers] = useState<LeaderboardUser[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -53,9 +53,9 @@ export function LeaderboardSection() {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 text-white shadow-md">
           <Trophy className="h-6 w-6" />
         </div>
-        <h3 className="mt-4 text-base font-bold text-white">Global Prompt Gym Leaderboard</h3>
+        <h3 className="mt-4 text-base font-bold text-white">{t('globalLeaderboard')}</h3>
         <p className="mt-1 text-xs text-slate-400">
-          Sign in with Google to compete with engineering students across India and join the leaderboard.
+          {t('signInToJoinLeaderboard')}
         </p>
       </div>
     );
@@ -69,18 +69,20 @@ export function LeaderboardSection() {
             <Trophy className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white">Global Leaderboard</h3>
-            <p className="text-xs text-slate-400">Top prompt engineers ranked by XP</p>
+            <h3 className="text-base font-bold text-white">{t('globalLeaderboard')}</h3>
+            <p className="text-xs text-slate-400">{t('leaderboardSubtitle')}</p>
           </div>
         </div>
-        <span className="text-xs font-semibold text-cyan-300">Your XP: {progress.profile.xp}</span>
+        <span className="text-xs font-semibold text-cyan-300">
+          {t('yourXp')}: {formatNumberValue(progress.profile.xp)}
+        </span>
       </div>
 
       <div className="mt-5 flex flex-col gap-2">
         {loading ? (
-          <p className="py-6 text-center text-xs text-slate-400">Loading leaderboard...</p>
+          <p className="py-6 text-center text-xs text-slate-400">{t('loadingLeaderboard')}</p>
         ) : users.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400">No leaderboard entries found yet.</p>
+          <p className="py-6 text-center text-xs text-slate-400">{t('noLeaderboardEntries')}</p>
         ) : (
           users.map((u, idx) => {
             const isMe = firebaseUser?.uid === u.uid;
@@ -106,7 +108,9 @@ export function LeaderboardSection() {
                     </span>
                   </div>
                 </div>
-                <span className="text-sm font-extrabold tabular-nums text-cyan-300">{u.xp} XP</span>
+                <span className="text-sm font-extrabold tabular-nums text-cyan-300">
+                  {formatNumberValue(u.xp)} XP
+                </span>
               </div>
             );
           })

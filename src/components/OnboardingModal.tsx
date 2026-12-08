@@ -13,7 +13,7 @@ interface OnboardingModalProps {
 }
 
 export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
-  const { displayName, progress } = useAuth();
+  const { displayName, progress, t, language } = useAuth();
   const [step, setStep] = useState<number>(1);
   const [name, setName] = useState<string>(displayName === 'Guest' ? '' : displayName);
   const [selectedAvatar, setSelectedAvatar] = useState<string>('👩‍💻');
@@ -25,7 +25,6 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
     try {
       window.localStorage.setItem('prompt_gym_onboarded', 'true');
       if (name.trim()) {
-        // Update name in local/guest state if desired
         progress.profile.displayName = name.trim().slice(0, 24);
       }
       window.localStorage.setItem('prompt_gym_avatar', selectedAvatar);
@@ -42,16 +41,20 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-cyan-400">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
-            <span className="text-xs font-bold uppercase tracking-wider">Welcome to Prompt Gym</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('welcomeToGym')}</span>
           </div>
-          <span className="text-xs font-medium text-slate-400">Step {step} of 3</span>
+          <span className="text-xs font-medium text-slate-400">{t('stepOf', { current: step, total: 3 })}</span>
         </div>
 
         {step === 1 && (
           <div className="mt-6 flex flex-col gap-4">
-            <h2 className="text-xl font-bold">What should we call you?</h2>
+            <h2 className="text-xl font-bold">{t('whatCallYou')}</h2>
             <p className="text-xs text-slate-300">
-              Your display name will appear on your dashboard greeting, attempts, and certificates.
+              {language === 'te'
+                ? 'మీ పేరు మీ డ్యాష్‌బోర్డ్, ప్రయత్నాలు మరియు సర్టిఫికెట్‌లలో కనిపిస్తుంది.'
+                : language === 'hi'
+                ? 'आपका नाम आपके डैशबोर्ड, प्रयासों और प्रमाणपत्रों पर दिखाई देगा।'
+                : 'Your display name will appear on your dashboard greeting, attempts, and certificates.'}
             </p>
             <input
               type="text"
@@ -66,8 +69,14 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
 
         {step === 2 && (
           <div className="mt-6 flex flex-col gap-4">
-            <h2 className="text-xl font-bold">Choose your avatar</h2>
-            <p className="text-xs text-slate-300">Select an icon that represents your prompt engineering journey.</p>
+            <h2 className="text-xl font-bold">{t('pickPreset')}</h2>
+            <p className="text-xs text-slate-300">
+              {language === 'te'
+                ? 'మీ ప్రయాణాన్ని సూచించే చిహ్నాన్ని ఎంచుకోండి.'
+                : language === 'hi'
+                ? 'अपनी यात्रा का प्रतिनिधित्व करने वाला अवतार चुनें।'
+                : 'Select an icon that represents your prompt engineering journey.'}
+            </p>
             <div className="grid grid-cols-4 gap-3 py-2">
               {AVATAR_PRESETS.slice(0, 8).map((avatar) => (
                 <button
@@ -89,8 +98,14 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
 
         {step === 3 && (
           <div className="mt-6 flex flex-col gap-4">
-            <h2 className="text-xl font-bold">Select your learning goal</h2>
-            <p className="text-xs text-slate-300">Tailors prompt recommendations for your career level.</p>
+            <h2 className="text-xl font-bold">{t('learningGoal')}</h2>
+            <p className="text-xs text-slate-300">
+              {language === 'te'
+                ? 'మీ స్థాయికి తగిన సలహాలను అందిస్తుంది.'
+                : language === 'hi'
+                ? 'आपके करियर स्तर के लिए अनुकूल सिफारिशें।'
+                : 'Tailors prompt recommendations for your career level.'}
+            </p>
             <div className="flex flex-col gap-2.5">
               {['Beginner', 'Student', 'Developer', 'Teacher'].map((goal) => (
                 <button
@@ -117,7 +132,7 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
             onClick={onClose}
             className="text-xs font-medium text-slate-400 hover:text-white transition-colors"
           >
-            Skip onboarding
+            {t('cancel')}
           </button>
 
           <div className="flex items-center gap-2">
@@ -136,7 +151,7 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                 onClick={() => setStep(step + 1)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-5 py-2.5 text-xs font-semibold text-white shadow-md hover:brightness-110"
               >
-                <span>Continue</span>
+                <span>{t('continue')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             ) : (
@@ -145,7 +160,7 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                 onClick={handleFinish}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-500 px-6 py-2.5 text-xs font-semibold text-white shadow-md hover:brightness-110"
               >
-                <span>Start Gym</span>
+                <span>{t('startTraining')}</span>
                 <Sparkles className="h-3.5 w-3.5" />
               </button>
             )}

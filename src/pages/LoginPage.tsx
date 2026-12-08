@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signInWithGoogle, authError, clearAuthError } = useAuth();
+  const { signInWithGoogle, authError, clearAuthError, t } = useAuth();
   const [loading, setLoading] = useState(false);
   const [successToast, setSuccessToast] = useState(false);
 
@@ -38,7 +38,7 @@ export function LoginPage() {
         className="absolute top-6 left-6 flex items-center gap-2 px-4 py-2 rounded-full glass-regular text-xs font-semibold hover:bg-white/40 dark:hover:bg-white/15 transition-all"
       >
         <ArrowLeft className="h-4 w-4" />
-        <span>Back to Home</span>
+        <span>{t('appName')}</span>
       </button>
 
       <div className="w-full max-w-md rounded-[36px] border border-white/40 bg-white/90 dark:bg-[#151329]/95 p-8 sm:p-10 text-[#1C1B33] dark:text-white shadow-2xl backdrop-blur-3xl relative overflow-hidden animate-fade-in">
@@ -49,8 +49,8 @@ export function LoginPage() {
             <Sparkles className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight">Prompt Gym</h1>
-            <p className="text-xs text-[#6B6A85] dark:text-slate-400">Cloud Authentication</p>
+            <h1 className="text-xl font-extrabold tracking-tight">{t('appName')}</h1>
+            <p className="text-xs text-[#6B6A85] dark:text-slate-400">{t('cloudAuth')}</p>
           </div>
         </div>
 
@@ -59,15 +59,15 @@ export function LoginPage() {
             <div className="h-16 w-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h3 className="text-xl font-bold">Signed in successfully!</h3>
-            <p className="text-xs text-slate-400">Loading your dashboard...</p>
+            <h3 className="text-xl font-bold">{t('signedInSuccess')}</h3>
+            <p className="text-xs text-slate-400">{t('progressSynced')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-6">
             <div>
-              <h2 className="text-2xl font-extrabold tracking-tight">Welcome back</h2>
+              <h2 className="text-2xl font-extrabold tracking-tight">{t('syncTraining')}</h2>
               <p className="mt-1.5 text-xs text-[#6B6A85] dark:text-slate-400 leading-relaxed">
-                Sign in with Google to sync your prompt challenge progress, streak, and XP.
+                {t('syncSubtitle')}
               </p>
             </div>
 
@@ -76,19 +76,19 @@ export function LoginPage() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-[#7C4DFF] shrink-0">
                   <Zap className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Real-time cloud sync across devices</span>
+                <span className="text-xs font-semibold">{t('benefit1')}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 shrink-0">
                   <Trophy className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Join the global XP leaderboard</span>
+                <span className="text-xs font-semibold">{t('benefit2')}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-500 shrink-0">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Secure, encrypted authentication</span>
+                <span className="text-xs font-semibold">{t('benefit3')}</span>
               </div>
             </div>
 
@@ -111,7 +111,7 @@ export function LoginPage() {
                 {loading ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    <span>Connecting to Google...</span>
+                    <span>Connecting...</span>
                   </>
                 ) : (
                   <>
@@ -133,7 +133,7 @@ export function LoginPage() {
                         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                       />
                     </svg>
-                    <span>Continue with Google</span>
+                    <span>{t('continueWithGoogle')}</span>
                   </>
                 )}
               </button>
@@ -143,7 +143,7 @@ export function LoginPage() {
                 onClick={() => navigate('/')}
                 className="py-3 text-xs font-semibold text-[#6B6A85] dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
               >
-                Maybe later
+                {t('maybeLater')}
               </button>
             </div>
           </div>

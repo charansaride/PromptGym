@@ -23,7 +23,7 @@ import { ACHIEVEMENTS } from '../lib/achievements';
 import { AttemptRecord } from '../lib/progressStore';
 
 export function ProgressPage() {
-  const { mode, progress, resetGuestProgress } = useAuth();
+  const { mode, progress, resetGuestProgress, t, formatDateValue, formatNumberValue } = useAuth();
   const navigate = useNavigate();
   const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
@@ -60,19 +60,6 @@ export function ProgressPage() {
     return progress.attempts.filter((a) => a.challengeId.startsWith(trackFilter));
   }, [progress.attempts, trackFilter]);
 
-  const formatDate = (iso: string) => {
-    try {
-      return new Intl.DateTimeFormat('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#090714] text-slate-100">
       <AppHeader />
@@ -81,7 +68,7 @@ export function ProgressPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Your Progress &amp; Achievements
+              {t('progressTitle')}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
               {mode === 'google'
@@ -99,11 +86,11 @@ export function ProgressPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#110d22] px-3.5 py-2 text-xs font-medium text-slate-300 hover:border-rose-500/40 hover:text-rose-200"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset guest progress</span>
+                  <span>{t('resetGuestProgress')}</span>
                 </button>
               ) : (
                 <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-950/30 px-3 py-1.5 text-xs">
-                  <span className="text-rose-200">Clear local progress?</span>
+                  <span className="text-rose-200">{t('clearLocalProgress')}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -112,14 +99,14 @@ export function ProgressPage() {
                     }}
                     className="font-semibold text-rose-300 underline hover:text-white"
                   >
-                    Yes, reset
+                    {t('yesReset')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
                     className="text-slate-300 hover:text-white"
                   >
-                    Cancel
+                    {t('cancel')}
                   </button>
                 </div>
               )}
@@ -130,9 +117,9 @@ export function ProgressPage() {
         {/* 12 Achievements with Progress Bars */}
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Achievements &amp; Badges</h2>
+            <h2 className="text-sm font-semibold text-white">{t('achievementsBadges')}</h2>
             <span className="text-xs tabular-nums text-slate-400">
-              {ACHIEVEMENTS.filter((ach) => ach.getProgress(progress) >= ach.maxProgress).length} / {ACHIEVEMENTS.length} unlocked
+              {ACHIEVEMENTS.filter((ach) => ach.getProgress(progress) >= ach.maxProgress).length} / {ACHIEVEMENTS.length} {t('unlocked')}
             </span>
           </div>
 
@@ -165,7 +152,7 @@ export function ProgressPage() {
                         {unlocked ? (
                           <>
                             <Award className="h-3 w-3" aria-hidden="true" />
-                            <span>Unlocked</span>
+                            <span>{t('unlocked')}</span>
                           </>
                         ) : (
                           <>
@@ -182,7 +169,7 @@ export function ProgressPage() {
 
                   <div className="mt-4">
                     <div className="flex justify-between text-[10px] text-slate-400">
-                      <span>Progress</span>
+                      <span>{t('levelProgress')}</span>
                       <span className="tabular-nums">{percent}%</span>
                     </div>
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -211,14 +198,14 @@ export function ProgressPage() {
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
           <section className="rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6 lg:col-span-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-300">Rank Journey</h2>
+              <h2 className="text-sm font-semibold text-slate-300">{t('rankJourney')}</h2>
               <Trophy className="h-4 w-4 text-cyan-300" aria-hidden="true" />
             </div>
 
             <div className="mt-4 flex items-baseline justify-between gap-2">
               <span className="text-3xl font-extrabold text-white">{rank.title}</span>
               <span className="text-sm font-semibold tabular-nums text-cyan-300">
-                {progress.profile.xp} XP
+                {formatNumberValue(progress.profile.xp)} XP
               </span>
             </div>
 
@@ -231,41 +218,51 @@ export function ProgressPage() {
 
             <p className="mt-3 text-xs text-slate-400 tabular-nums">
               {rank.nextXp && rank.nextTitle
-                ? `${Math.max(0, rank.nextXp - progress.profile.xp)} XP away from ${rank.nextTitle}`
-                : 'Top rank reached — keep sharpening your craft!'}
+                ? `${formatNumberValue(Math.max(0, rank.nextXp - progress.profile.xp))} XP ${t('awayFrom')} ${rank.nextTitle}`
+                : t('topRankReached')}
             </p>
 
             <div className="mt-5 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-center">
               <div>
-                <p className="text-xs text-slate-400">Passed</p>
-                <p className="mt-1 text-lg font-bold tabular-nums text-white">{passedCount}</p>
+                <p className="text-xs text-slate-400">{t('passed')}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">{formatNumberValue(passedCount)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">Attempts</p>
+                <p className="text-xs text-slate-400">{t('attempts')}</p>
                 <p className="mt-1 text-lg font-bold tabular-nums text-white">
-                  {progress.attempts.length}
+                  {formatNumberValue(progress.attempts.length)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">Best Score</p>
-                <p className="mt-1 text-lg font-bold tabular-nums text-white">{highestScore}</p>
+                <p className="text-xs text-slate-400">{t('bestScore')}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">{formatNumberValue(highestScore)}</p>
               </div>
             </div>
           </section>
 
           <section className="rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6 lg:col-span-7">
-            <h2 className="text-sm font-semibold text-slate-300">5-Skill Breakdown</h2>
+            <h2 className="text-sm font-semibold text-slate-300">{t('skillBreakdown')}</h2>
             <p className="mt-1 text-xs text-slate-400">
-              Average scores across Clarity, Context, Constraints, Format, and Goal Fit.
+              {t('radarSubtitle')}
             </p>
 
             <div className="mt-4 flex flex-col gap-3.5">
               {fiveSkills.map((skill) => (
                 <div key={skill.key}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-200">{skill.label}</span>
+                    <span className="font-medium text-slate-200">
+                      {skill.key === 'clarity'
+                        ? t('rubricClarity')
+                        : skill.key === 'context'
+                        ? t('rubricContext')
+                        : skill.key === 'constraints'
+                        ? t('rubricConstraints')
+                        : skill.key === 'format'
+                        ? t('rubricFormat')
+                        : t('rubricGoalFit')}
+                    </span>
                     <span className="font-semibold tabular-nums text-slate-300">
-                      {progress.attempts.length > 0 ? `${skill.scoreOutOf20} / 20` : 'No attempts yet'}
+                      {progress.attempts.length > 0 ? `${formatNumberValue(skill.scoreOutOf20)} / 20` : t('noAttemptsYet')}
                     </span>
                   </div>
                   <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
@@ -283,17 +280,17 @@ export function ProgressPage() {
         {/* Best Scores Across Tracks & Levels */}
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
           <h2 className="text-sm font-semibold text-white">
-            Best Scores Across All Tracks &amp; Levels
+            {t('bestScoresAllTracks')}
           </h2>
           <p className="mt-1 text-xs text-slate-400">
-            Click any cell to practice or improve your high score for that track level.
+            {t('clickCellToPractice')}
           </p>
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-white/10 text-slate-400">
-                  <th className="py-2.5 pr-4 font-semibold">Track</th>
+                  <th className="py-2.5 pr-4 font-semibold">{t('selectTrack')}</th>
                   <th className="px-3 py-2.5 font-semibold">Level 1 · Easy</th>
                   <th className="px-3 py-2.5 font-semibold">Level 2 · Medium</th>
                   <th className="px-3 py-2.5 font-semibold">Level 3 · Hard</th>
@@ -326,12 +323,12 @@ export function ProgressPage() {
                               }`}
                             >
                               <span>
-                                {cell.bestScore !== null ? `${cell.bestScore}/100` : 'Not tried'}
+                                {cell.bestScore !== null ? `${formatNumberValue(cell.bestScore)}/100` : t('notTried')}
                               </span>
                               {cell.passed && (
                                 <CheckCircle2
                                   className="h-3.5 w-3.5 text-emerald-400"
-                                  aria-label="Passed"
+                                  aria-label={t('passed')}
                                 />
                               )}
                             </button>
@@ -350,7 +347,7 @@ export function ProgressPage() {
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#110d22] p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-white">Attempt History</h2>
+              <h2 className="text-sm font-semibold text-white">{t('attemptHistory')}</h2>
               <p className="mt-0.5 text-xs text-slate-400">
                 Filter by track, tap any attempt to inspect, or select two for side-by-side comparison.
               </p>
@@ -362,10 +359,10 @@ export function ProgressPage() {
                 onChange={(e) => setTrackFilter(e.target.value)}
                 className="rounded-xl border border-white/15 bg-[#090714] px-3 py-2 text-xs font-semibold text-white focus:border-cyan-400 focus:outline-none"
               >
-                <option value="All">All Tracks ({progress.attempts.length})</option>
-                {TRACKS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                <option value="All">{t('all')} ({formatNumberValue(progress.attempts.length)})</option>
+                {TRACKS.map((tItem) => (
+                  <option key={tItem.id} value={tItem.id}>
+                    {tItem.name}
                   </option>
                 ))}
               </select>
@@ -381,7 +378,7 @@ export function ProgressPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/30 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-950/60"
                 >
                   <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Compare Latest 2</span>
+                  <span>{t('compareLatestTwo')}</span>
                 </button>
               )}
             </div>
@@ -389,12 +386,12 @@ export function ProgressPage() {
 
           {filteredAttempts.length === 0 ? (
             <div className="mt-4 rounded-xl border border-white/5 bg-[#090714]/60 p-8 text-center">
-              <p className="text-sm font-medium text-slate-200">No scored prompts found for this filter</p>
+              <p className="text-sm font-medium text-slate-200">{t('noScoredPrompts')}</p>
               <Link
                 to="/challenge"
                 className="mt-4 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
               >
-                Start a challenge
+                {t('startAChallenge')}
               </Link>
             </div>
           ) : (
@@ -424,8 +421,8 @@ export function ProgressPage() {
                           {attempt.challengeTitle}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-400">
-                          {formatDate(attempt.createdAtIso)} <span aria-hidden="true">·</span>{' '}
-                          <span className="tabular-nums text-cyan-300">+{attempt.xpEarned} XP</span>
+                          {formatDateValue(attempt.createdAtIso)} <span aria-hidden="true">·</span>{' '}
+                          <span className="tabular-nums text-cyan-300">+{formatNumberValue(attempt.xpEarned)} XP</span>
                         </p>
                       </div>
 
@@ -437,7 +434,7 @@ export function ProgressPage() {
                             <XCircle className="h-4 w-4" aria-hidden="true" />
                           )}
                           <span>
-                            {attempt.score}/100 ({passed ? 'Pass' : 'Fail'})
+                            {formatNumberValue(attempt.score)}/100 ({passed ? t('pass') : t('fail')})
                           </span>
                         </span>
                         {isExpanded ? (
@@ -450,11 +447,11 @@ export function ProgressPage() {
 
                     <div className="mt-2.5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                       <p className="line-clamp-2 text-slate-300">
-                        <span className="font-semibold text-slate-400">Prompt: </span>
+                        <span className="font-semibold text-slate-400">{t('promptText')}: </span>
                         {attempt.promptText}
                       </p>
                       <p className="line-clamp-2 text-slate-300">
-                        <span className="font-semibold text-cyan-300">Feedback: </span>
+                        <span className="font-semibold text-cyan-300">{t('coachFeedback')}: </span>
                         {attempt.feedbackSummary}
                       </p>
                     </div>
@@ -462,7 +459,7 @@ export function ProgressPage() {
                     {isExpanded && (
                       <div className="mt-3 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#090714] p-4 text-xs">
                         <div className="flex items-center justify-between">
-                          <p className="font-semibold text-slate-300">Full Prompt</p>
+                          <p className="font-semibold text-slate-300">{t('fullPrompt')}</p>
                           <button
                             type="button"
                             onClick={() => {
@@ -472,13 +469,13 @@ export function ProgressPage() {
                             }}
                             className="text-cyan-300 underline hover:text-cyan-200"
                           >
-                            Compare with latest attempt
+                            {t('compareWithLatest')}
                           </button>
                         </div>
                         <pre className="whitespace-pre-wrap font-mono leading-relaxed text-slate-200">
                           {attempt.promptText}
                         </pre>
-                        <p className="font-semibold text-cyan-300">Coach Feedback</p>
+                        <p className="font-semibold text-cyan-300">{t('coachFeedback')}</p>
                         <p className="leading-relaxed text-slate-300">
                           {attempt.feedbackSummary}
                         </p>

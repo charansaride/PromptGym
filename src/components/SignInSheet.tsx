@@ -8,7 +8,7 @@ interface SignInSheetProps {
 }
 
 export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
-  const { signInWithGoogle, authError, clearAuthError } = useAuth();
+  const { signInWithGoogle, authError, clearAuthError, t } = useAuth();
   const [loading, setLoading] = useState(false);
   const [successToast, setSuccessToast] = useState(false);
   const [mergedName, setMergedName] = useState('');
@@ -44,7 +44,7 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#7C4DFF] text-white shadow-md shadow-violet-500/30">
               <Sparkles className="h-5 w-5" />
             </div>
-            <span className="text-lg font-bold">Prompt Gym Cloud</span>
+            <span className="text-lg font-bold">{t('appName')} Cloud</span>
           </div>
           <button
             type="button"
@@ -60,15 +60,15 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
             <div className="h-16 w-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h3 className="text-xl font-bold">Signed in successfully!</h3>
-            <p className="text-xs text-slate-400">Your progress and streak are now safely synced.</p>
+            <h3 className="text-xl font-bold">{t('signedInSuccess')}</h3>
+            <p className="text-xs text-slate-400">{t('progressSynced')}</p>
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-6">
             <div>
-              <h2 className="text-2xl font-extrabold tracking-tight">Sync your prompt training</h2>
+              <h2 className="text-2xl font-extrabold tracking-tight">{t('syncTraining')}</h2>
               <p className="mt-1.5 text-xs text-[#6B6A85] dark:text-slate-400 leading-relaxed">
-                Continue your learning streak across all your devices and join the global prompt engineer leaderboard.
+                {t('syncSubtitle')}
               </p>
             </div>
 
@@ -78,19 +78,19 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-500/15 text-[#7C4DFF] shrink-0">
                   <Zap className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Real-time cloud sync across all your devices</span>
+                <span className="text-xs font-semibold">{t('benefit1')}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 shrink-0">
                   <Trophy className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Join the global XP leaderboard</span>
+                <span className="text-xs font-semibold">{t('benefit2')}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-500 shrink-0">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold">Safe, secure Google authentication</span>
+                <span className="text-xs font-semibold">{t('benefit3')}</span>
               </div>
             </div>
 
@@ -113,7 +113,7 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
                 {loading ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    <span>Connecting to Google...</span>
+                    <span>Connecting...</span>
                   </>
                 ) : (
                   <>
@@ -135,7 +135,7 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
                         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                       />
                     </svg>
-                    <span>Continue with Google</span>
+                    <span>{t('continueWithGoogle')}</span>
                   </>
                 )}
               </button>
@@ -145,7 +145,7 @@ export function SignInSheet({ isOpen, onClose }: SignInSheetProps) {
                 onClick={onClose}
                 className="py-3 text-xs font-semibold text-[#6B6A85] dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
               >
-                Maybe later, continue as guest
+                {t('maybeLater')}
               </button>
             </div>
 

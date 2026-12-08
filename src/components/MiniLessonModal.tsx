@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, X, XCircle } from 'lucide-react';
 import { TrackDefinition } from '../data/tracksAndChallenges';
+import { useAuth } from '../context/AuthContext';
 
 interface MiniLessonModalProps {
   track: TrackDefinition;
@@ -9,6 +10,8 @@ interface MiniLessonModalProps {
 }
 
 export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps) {
+  const { language } = useAuth();
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -21,6 +24,33 @@ export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps
   if (!isOpen) return null;
 
   const { miniLesson } = track;
+
+  const labels = {
+    takeaways:
+      language === 'te'
+        ? 'ముఖ్యమైన ముఖ్యాంశాలు'
+        : language === 'hi'
+        ? 'मुख्य सीखें'
+        : 'Key Takeaways',
+    weakPrompt:
+      language === 'te'
+        ? 'బలహీనమైన ప్రాంప్ట్'
+        : language === 'hi'
+        ? 'कमजोर प्रॉम्प्ट'
+        : 'Weak Prompt',
+    strongPrompt:
+      language === 'te'
+        ? 'బలమైన ప్రాంప్ట్'
+        : language === 'hi'
+        ? 'मजबूत प्रॉम्प्ट'
+        : 'Strong Prompt',
+    startTrack:
+      language === 'te'
+        ? 'అర్థమైంది — ట్రాక్ ప్రారంభించండి'
+        : language === 'hi'
+        ? 'समझ गया — ट्रैक शुरू करें'
+        : 'Got it — Start Track',
+  };
 
   return (
     <div
@@ -55,7 +85,7 @@ export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps
 
         {/* Key Takeaways */}
         <div className="mt-5 border-t border-white/10 pt-4">
-          <h3 className="text-xs font-semibold text-slate-300">Key Takeaways</h3>
+          <h3 className="text-xs font-semibold text-slate-300">{labels.takeaways}</h3>
           <ul className="mt-2.5 flex flex-col gap-2 text-sm text-slate-200">
             {miniLesson.keyTakeaways.map((point, idx) => (
               <li key={idx} className="flex items-start gap-2.5">
@@ -73,7 +103,7 @@ export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps
           <div className="rounded-xl border border-rose-500/25 bg-[#090714] p-4">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
               <XCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Weak Prompt</span>
+              <span>{labels.weakPrompt}</span>
             </div>
             <p className="mt-2 font-mono text-xs leading-relaxed text-slate-200">
               &ldquo;{miniLesson.badPrompt}&rdquo;
@@ -86,7 +116,7 @@ export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps
           <div className="rounded-xl border border-emerald-500/30 bg-[#090714] p-4">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>Strong Prompt</span>
+              <span>{language === 'te' ? 'బలమైన ప్రాంప్ట్' : language === 'hi' ? 'मजबूत प्रॉम्प्ट' : 'Strong Prompt'}</span>
             </div>
             <p className="mt-2 font-mono text-xs leading-relaxed text-slate-100">
               &ldquo;{miniLesson.goodPrompt}&rdquo;
@@ -103,7 +133,7 @@ export function MiniLessonModal({ track, isOpen, onClose }: MiniLessonModalProps
             onClick={onClose}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:brightness-110"
           >
-            <span>Got it — Start Track</span>
+            <span>{labels.startTrack}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

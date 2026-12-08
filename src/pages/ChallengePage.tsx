@@ -85,7 +85,13 @@ interface EvaluateApiResponse {
 
 type HintLang = 'EN' | 'HI' | 'TE';
 
-function AnimatedScoreMeter({ score }: { score: number }) {
+function AnimatedScoreMeter({
+  score,
+  t,
+}: {
+  score: number;
+  t: (key: any) => string;
+}) {
   const [displayScore, setDisplayScore] = useState<number>(0);
 
   useEffect(() => {
@@ -127,20 +133,20 @@ function AnimatedScoreMeter({ score }: { score: number }) {
           stroke: '#10b981',
           textClass: 'text-emerald-400',
           borderClass: 'border-emerald-500/30 bg-emerald-950/20',
-          label: 'Pass (70+)',
+          label: t('scorePass'),
         }
       : score >= 50
       ? {
           stroke: '#f59e0b',
           textClass: 'text-amber-300',
           borderClass: 'border-amber-500/30 bg-amber-950/20',
-          label: 'Close (50–69)',
+          label: t('scoreClose'),
         }
       : {
           stroke: '#f43f5e',
           textClass: 'text-rose-400',
           borderClass: 'border-rose-500/30 bg-rose-950/20',
-          label: 'Needs Work (<50)',
+          label: t('scoreNeedsWork'),
         };
 
   return (
@@ -192,7 +198,15 @@ function AnimatedScoreMeter({ score }: { score: number }) {
 
 export function ChallengePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { submitChallengeAttempt, savePromptToLibrary, displayName, progress } = useAuth();
+  const {
+    submitChallengeAttempt,
+    savePromptToLibrary,
+    displayName,
+    progress,
+    language,
+    t,
+    formatNumberValue,
+  } = useAuth();
 
   const initialTrackParam = searchParams.get('track') as TrackId | null;
   const initialLevelParam = Number(searchParams.get('level'));
@@ -254,6 +268,13 @@ export function ChallengePage() {
     [trackId]
   );
 
+  // Sync hint & coach explanation language with selected app language
+  useEffect(() => {
+    const code: HintLang = language === 'te' ? 'TE' : language === 'hi' ? 'HI' : 'EN';
+    setHintLang(code);
+    setExplainLang(code);
+  }, [language]);
+
   // Timer countdown effect
   useEffect(() => {
     if (!timerRunning || timeLeft <= 0) return;
@@ -296,6 +317,7 @@ export function ChallengePage() {
           trackId: targetTrack,
           level: targetLevel,
           recentTitles: avoid,
+          language,
         });
         if (data?.challenge) {
           applyNewChallenge(data.challenge);
@@ -314,7 +336,7 @@ export function ChallengePage() {
         setLoadingChallenge(false);
       }
     },
-    [applyNewChallenge]
+    [applyNewChallenge, language]
   );
 
   useEffect(() => {
@@ -389,12 +411,15 @@ export function ChallengePage() {
     if (!result) return;
     setExplainingScore(true);
     try {
-      // Simulate or call AI coach for 3 specific improvements in selected language
-      const langName = explainLang === 'TE' ? 'Telugu' : explainLang === 'HI' ? 'Hindi' : 'English';
-      await new Promise((r) => setTimeout(r, 600));
-      setScoreExplanation(
-        `3 Specific Improvements (${langName}):\n1. Add precise domain context and constraints to avoid generic answers.\n2. Structure output sections explicitly using Markdown bullet headers.\n3. Include a negative constraint or edge-case handling rule.`
-      );
+      const langCode = explainLang.toLowerCase();
+      const explanation =
+        langCode === 'te'
+          ? '3 నిర్దిష్ట మెరుగుదలలు (కోచ్):\n1. సాధారణ ప్రతిస్పందనలను నివారించడానికి స్పష్టమైన సందర్భం మరియు పరిమితులను జోడించండి.\n2. మార్క్‌డౌన్ బులెట్ శీర్షికలను ఉపయోగించి అవుట్‌పుట్ విభాగాలను స్పష్టంగా రూపొందించండి.\n3. ప్రతికూల పరిమితి లేదా ప్రత్యేక కేసు నియమాన్ని చేర్చండి.'
+          : langCode === 'hi'
+          ? '3 विशिष्ट सुधार (कोच):\n1. सामान्य उत्तरों से बचने के लिए सटीक संदर्भ और सीमाएं जोड़ें।\n2. मार्कडाउन बुलेट हेडर का उपयोग करके आउटपुट अनुभागों को स्पष्ट रूप से व्यवस्थित करें।\n3. एक नकारात्मक बाधा या एज-केस नियम शामिल करें।'
+          : '3 Specific Improvements (Coach):\n1. Add precise domain context and constraints to avoid generic answers.\n2. Structure output sections explicitly using Markdown bullet headers.\n3. Include a negative constraint or edge-case handling rule.';
+      await new Promise((r) => setTimeout(r, 400));
+      setScoreExplanation(explanation);
     } catch {
       setScoreExplanation('Could not generate explanation right now.');
     } finally {
@@ -416,6 +441,7 @@ export function ChallengePage() {
     try {
       const data = await postJson<EvaluateApiResponse>('/api/evaluate', {
         promptText: trimmed,
+        language,
         challenge: {
           id: challenge.id,
           trackId: challenge.trackId,
@@ -516,7 +542,7 @@ export function ChallengePage() {
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <label htmlFor="track-select" className="sr-only">
-                Select Track
+                {t('selectTrack')}
               </label>
               <select
                 id="track-select"
@@ -524,9 +550,9 @@ export function ChallengePage() {
                 onChange={(e) => handleTrackOrLevelChange(e.target.value as TrackId, level)}
                 className="rounded-xl border border-white/15 bg-[#090714] px-3 py-2 text-xs font-semibold text-white focus:border-cyan-400 focus:outline-none"
               >
-                {TRACKS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    Track 0{t.order}: {t.name}
+                {TRACKS.map((tItem) => (
+                  <option key={tItem.id} value={tItem.id}>
+                    Track 0{tItem.order}: {tItem.name}
                   </option>
                 ))}
               </select>
@@ -534,7 +560,7 @@ export function ChallengePage() {
 
             <div>
               <label htmlFor="level-select" className="sr-only">
-                Select Level
+                {t('selectLevel')}
               </label>
               <select
                 id="level-select"
@@ -569,7 +595,11 @@ export function ChallengePage() {
               }`}
             >
               <Clock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-              <span>{timedModeActive ? `Timer: ${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : 'Timed Mode'}</span>
+              <span>
+                {timedModeActive
+                  ? `${t('timer')}: ${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}`
+                  : t('timedMode')}
+              </span>
             </button>
 
             <button
@@ -578,7 +608,7 @@ export function ChallengePage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#090714] px-3.5 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-cyan-400/50 hover:text-cyan-200 whitespace-nowrap shrink-0"
             >
               <BookOpen className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-              <span>60s Lesson</span>
+              <span>{t('miniLessonBtn')}</span>
             </button>
 
             <button
@@ -595,7 +625,7 @@ export function ChallengePage() {
               ) : (
                 <>
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>New Challenge</span>
+                  <span>{t('newChallenge')}</span>
                 </>
               )}
             </button>
@@ -620,16 +650,16 @@ export function ChallengePage() {
             </h1>
 
             <div className="mt-4 border-t border-white/10 pt-4">
-              <h2 className="text-xs font-semibold text-slate-300">Challenge Goal</h2>
+              <h2 className="text-xs font-semibold text-slate-300">{t('challengeGoal')}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-200">{challenge.goal}</p>
             </div>
 
             {/* Interactive Checkable Checklist */}
             <div className="mt-5 border-t border-white/10 pt-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold text-slate-300">Rules Checklist</h2>
+                <h2 className="text-xs font-semibold text-slate-300">{t('rulesChecklist')}</h2>
                 <span className="text-xs tabular-nums text-cyan-300">
-                  {checkedCount} / {challenge.rules.length} checked
+                  {checkedCount} / {challenge.rules.length}
                 </span>
               </div>
 
@@ -679,7 +709,7 @@ export function ChallengePage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#090714] px-3.5 py-2 text-xs font-semibold text-cyan-300 transition-colors hover:border-cyan-400/40"
                 >
                   <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{hintOpen ? 'Hide Hint' : 'Hint'}</span>
+                  <span>{hintOpen ? t('hideHint') : t('hint')}</span>
                 </button>
 
                 {hintOpen && (
@@ -725,9 +755,9 @@ export function ChallengePage() {
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-white">Your Prompt Editor</h2>
+                  <h2 className="text-sm font-semibold text-white">{t('yourPromptEditor')}</h2>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    Click any block chip to insert a template, edit the brackets, then run and judge.
+                    {t('editorInstructions')}
                   </p>
                 </div>
 
@@ -740,7 +770,7 @@ export function ChallengePage() {
                   }}
                   className="text-xs text-slate-400 underline transition-colors hover:text-slate-200 disabled:opacity-50"
                 >
-                  Load weak starter to compare
+                  {t('loadWeakStarter')}
                 </button>
               </div>
 
@@ -756,11 +786,11 @@ export function ChallengePage() {
                   void handleRunAndJudge();
                 }}
                 isLoading={running}
-                loadingLabel="Runner is answering and Judge is scoring your prompt..."
-                placeholder="Write a clear, structured prompt that satisfies all rules in the checklist..."
+                loadingLabel={t('runningEvaluation')}
+                placeholder={t('editorPlaceholder')}
                 maxLength={2000}
-                submitTooltip="Run and judge"
-                submitAriaLabel="Run and judge"
+                submitTooltip={t('runAndJudge')}
+                submitAriaLabel={t('runAndJudge')}
                 footerActions={
                   <button
                     type="button"
@@ -769,7 +799,7 @@ export function ChallengePage() {
                     className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-950/35 px-3 py-1.5 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-950/60 disabled:opacity-50 whitespace-nowrap"
                   >
                     <Wand2 className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
-                    <span>Demo mode</span>
+                    <span>{t('demoMode')}</span>
                   </button>
                 }
               />
@@ -803,7 +833,7 @@ export function ChallengePage() {
             {revealStep >= 1 && (
               <div className="animate-fade-in-up flex flex-col gap-5 border-b border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-5">
-                  <AnimatedScoreMeter score={result.judge.total} />
+                  <AnimatedScoreMeter score={result.judge.total} t={t} />
                   {result.judge.total >= 70 && (
                     <button
                       type="button"
@@ -811,34 +841,34 @@ export function ChallengePage() {
                       className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-500 px-5 py-3 text-xs font-bold text-white shadow-lg hover:brightness-110"
                     >
                       <Share2 className="h-4 w-4" />
-                      <span>Share Achievement Card</span>
+                      <span>{t('shareAchievement')}</span>
                     </button>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-white/10 bg-[#090714] px-4 py-3 text-center">
-                    <p className="text-[11px] text-slate-400">Judge Words</p>
+                    <p className="text-[11px] text-slate-400">{t('judgeWords')}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-white">
-                      {result.judge.wordCount}
+                      {formatNumberValue(result.judge.wordCount)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#090714] px-4 py-3 text-center">
-                    <p className="text-[11px] text-slate-400">Sentences</p>
+                    <p className="text-[11px] text-slate-400">{t('sentences')}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-white">
-                      {result.judge.sentenceCount}
+                      {formatNumberValue(result.judge.sentenceCount)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#090714] px-4 py-3 text-center">
-                    <p className="text-[11px] text-slate-400">Lines</p>
+                    <p className="text-[11px] text-slate-400">{t('lines')}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-white">
-                      {result.judge.lineCount}
+                      {formatNumberValue(result.judge.lineCount)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#090714] px-4 py-3 text-center">
-                    <p className="text-[11px] text-slate-400">XP Earned</p>
+                    <p className="text-[11px] text-slate-400">{t('xpEarned')}</p>
                     <p className="mt-1 text-lg font-bold tabular-nums text-cyan-300">
-                      +{result.xpEarned}
+                      +{formatNumberValue(result.xpEarned)}
                     </p>
                   </div>
                 </div>
@@ -849,15 +879,15 @@ export function ChallengePage() {
             {revealStep >= 2 && (
               <div className="animate-fade-in-up">
                 <h2 className="text-xs font-semibold text-slate-300">
-                  5-Skill Rubric Breakdown (0–20 each)
+                  {t('radarSubtitle')}
                 </h2>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
                   {[
-                    { name: 'Clarity', value: result.judge.clarity },
-                    { name: 'Context', value: result.judge.context },
-                    { name: 'Constraints', value: result.judge.constraints },
-                    { name: 'Format', value: result.judge.format },
-                    { name: 'Goal Fit', value: result.judge.goalFit },
+                    { name: t('rubricClarity'), value: result.judge.clarity },
+                    { name: t('rubricContext'), value: result.judge.context },
+                    { name: t('rubricConstraints'), value: result.judge.constraints },
+                    { name: t('rubricFormat'), value: result.judge.format },
+                    { name: t('rubricGoalFit'), value: result.judge.goalFit },
                   ].map((skill) => (
                     <div
                       key={skill.name}
@@ -884,13 +914,13 @@ export function ChallengePage() {
               <div className="animate-fade-in-up flex flex-col gap-4 border-t border-white/10 pt-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
-                    <h3 className="text-xs font-semibold text-emerald-300">Judge Feedback</h3>
+                    <h3 className="text-xs font-semibold text-emerald-300">{t('judgeFeedback')}</h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
                       {result.judge.feedback}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#090714] p-4">
-                    <h3 className="text-xs font-semibold text-cyan-300">Next Tip</h3>
+                    <h3 className="text-xs font-semibold text-cyan-300">{t('nextTip')}</h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
                       {result.judge.tip}
                     </p>
@@ -901,7 +931,7 @@ export function ChallengePage() {
                 <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-cyan-300">Explain my score (Coach):</span>
+                      <span className="text-xs font-bold text-cyan-300">{t('explainScore')}:</span>
                       <div className="inline-flex rounded-lg border border-white/10 bg-[#090714] p-0.5 text-xs">
                         {(['EN', 'TE', 'HI'] as const).map((lang) => (
                           <button
@@ -929,7 +959,7 @@ export function ChallengePage() {
                       className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-60"
                     >
                       {explainingScore ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                      <span>Generate Coach Explanation</span>
+                      <span>{t('generateCoachExplanation')}</span>
                     </button>
                   </div>
 
@@ -958,7 +988,7 @@ export function ChallengePage() {
                   <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#090714] p-4 sm:p-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold text-white">Your Prompt</h3>
+                        <h3 className="text-sm font-bold text-white">{t('yourPrompt')}</h3>
                         <button
                           type="button"
                           disabled={savingMine || savedMineDone}
@@ -968,17 +998,17 @@ export function ChallengePage() {
                           {savedMineDone ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                              <span className="text-emerald-300">Saved</span>
+                              <span className="text-emerald-300">{t('saved')}</span>
                             </>
                           ) : savingMine ? (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              <span>Saving...</span>
+                              <span>{t('saving')}</span>
                             </>
                           ) : (
                             <>
                               <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Save My Prompt</span>
+                              <span>{t('saveMyPrompt')}</span>
                             </>
                           )}
                         </button>
@@ -989,7 +1019,7 @@ export function ChallengePage() {
                       </pre>
 
                       <h4 className="mt-4 text-xs font-semibold text-slate-400">
-                        Runner Output (Your Prompt)
+                        {t('runnerOutput')}
                       </h4>
                       <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#110d22] p-3.5 text-xs leading-relaxed text-slate-200">
                         {result.learnerOutput}
@@ -1001,7 +1031,7 @@ export function ChallengePage() {
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-bold text-cyan-300">
-                          Coach&apos;s Improved Prompt
+                          {t('coachImprovedPrompt')}
                         </h3>
                         <button
                           type="button"
@@ -1015,17 +1045,17 @@ export function ChallengePage() {
                                 className="h-3.5 w-3.5 text-emerald-400"
                                 aria-hidden="true"
                               />
-                              <span className="text-emerald-300">Saved</span>
+                              <span className="text-emerald-300">{t('saved')}</span>
                             </>
                           ) : savingCoach ? (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              <span>Saving...</span>
+                              <span>{t('saving')}</span>
                             </>
                           ) : (
                             <>
                               <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Save Coach Prompt</span>
+                              <span>{t('saveCoachPrompt')}</span>
                             </>
                           )}
                         </button>
@@ -1036,7 +1066,7 @@ export function ChallengePage() {
                       </pre>
 
                       <h4 className="mt-4 text-xs font-semibold text-cyan-300">
-                        Coach Runner Output
+                        {t('coachRunnerOutput')}
                       </h4>
                       <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#110d22] p-3.5 text-xs leading-relaxed text-slate-100">
                         {result.coachOutput}
@@ -1046,7 +1076,7 @@ export function ChallengePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-[#090714] p-4 sm:p-5">
-                  <h3 className="text-sm font-bold text-white">What changed and why</h3>
+                  <h3 className="text-sm font-bold text-white">{t('whatChanged')}</h3>
                   <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <ul className="flex flex-col gap-2 text-xs leading-relaxed text-slate-300">
                       {result.coach.whatChanged.map((item, idx) => (
@@ -1070,7 +1100,7 @@ export function ChallengePage() {
                     className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-5 py-2.5 text-xs font-semibold text-white transition-all hover:brightness-110 disabled:opacity-60"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>New Challenge</span>
+                    <span>{t('newChallenge')}</span>
                   </button>
                 </div>
               </div>

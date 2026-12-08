@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Share2, Trophy, X } from 'lucide-react';
 import { getRankForXp } from '../data/curriculum';
+import { useAuth } from '../context/AuthContext';
 
 interface ShareCardModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export function ShareCardModal({
   displayName,
   totalXp,
 }: ShareCardModalProps) {
+  const { t, formatNumberValue, language } = useAuth();
   const [includePrompt, setIncludePrompt] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
@@ -61,7 +63,6 @@ export function ShareCardModal({
   };
 
   const handleDownloadCard = () => {
-    // Generate text/data URI or download card summary
     const textContent = `=================================\nPROMPT GYM CERTIFICATE OF ACHIEVEMENT\n=================================\nStudent: ${displayName}\nRank: ${rank.title} (${totalXp} XP)\nChallenge: ${challengeTitle}\nScore: ${score}/100 (+${xpEarned} XP)\n${includePrompt ? `\nPrompt Used:\n${promptText}\n` : ''}\nDate: ${new Date().toLocaleDateString()}\n=================================`;
     const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -80,7 +81,7 @@ export function ShareCardModal({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-cyan-400">
             <Trophy className="h-5 w-5" aria-hidden="true" />
-            <span className="text-xs font-bold uppercase tracking-wider">Share Achievement</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{t('shareAchievement')}</span>
           </div>
           <button
             type="button"
@@ -103,24 +104,26 @@ export function ShareCardModal({
               </div>
               <div>
                 <p className="text-base font-bold text-white">{displayName}</p>
-                <p className="text-xs text-cyan-300">{rank.title} · {totalXp} XP</p>
+                <p className="text-xs text-cyan-300">{rank.title} · {formatNumberValue(totalXp)} XP</p>
               </div>
             </div>
             <div className="flex flex-col items-end">
-              <span className="text-xs font-medium text-slate-400">Score</span>
-              <span className="text-2xl font-extrabold text-emerald-400">{score}/100</span>
+              <span className="text-xs font-medium text-slate-400">{t('bestScore')}</span>
+              <span className="text-2xl font-extrabold text-emerald-400">{formatNumberValue(score)}/100</span>
             </div>
           </div>
 
           <div className="mt-5 border-t border-white/10 pt-4">
-            <p className="text-xs text-slate-400">Challenge Completed</p>
+            <p className="text-xs text-slate-400">
+              {language === 'te' ? 'పూర్తయిన ఛాలెంజ్' : language === 'hi' ? 'पूरा हुआ चैलेंज' : 'Challenge Completed'}
+            </p>
             <p className="mt-0.5 text-sm font-bold text-white">{challengeTitle}</p>
-            <p className="mt-1 text-xs text-cyan-300 font-semibold">+ {xpEarned} XP Earned</p>
+            <p className="mt-1 text-xs text-cyan-300 font-semibold">+ {formatNumberValue(xpEarned)} XP {t('xpEarned')}</p>
           </div>
 
           {includePrompt && (
             <div className="mt-4 border-t border-white/10 pt-3">
-              <p className="text-[11px] font-semibold text-slate-400">Prompt Used:</p>
+              <p className="text-[11px] font-semibold text-slate-400">{t('promptText')}:</p>
               <p className="mt-1 max-h-24 overflow-y-auto rounded-xl bg-black/30 p-2.5 text-xs text-slate-200 font-mono whitespace-pre-wrap">
                 {promptText}
               </p>
@@ -138,7 +141,11 @@ export function ShareCardModal({
             className="h-4 w-4 rounded border-white/20 bg-white/15 text-cyan-500 focus:ring-0 cursor-pointer"
           />
           <label htmlFor="include-prompt-checkbox" className="text-xs text-slate-300 cursor-pointer">
-            Include my prompt text in the share card
+            {language === 'te'
+              ? 'షేర్ కార్డ్‌లో నా ప్రాంప్ట్ టెక్స్ట్‌ని చేర్చండి'
+              : language === 'hi'
+              ? 'शेयर कार्ड में मेरा प्रॉम्प्ट टेक्स्ट शामिल करें'
+              : 'Include my prompt text in the share card'}
           </label>
         </div>
 
@@ -150,7 +157,13 @@ export function ShareCardModal({
             className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/10"
           >
             <Download className="h-4 w-4" />
-            <span>Download Certificate</span>
+            <span>
+              {language === 'te'
+                ? 'సర్టిఫికెట్ డౌన్‌లోడ్'
+                : language === 'hi'
+                ? 'प्रमाणपत्र डाउनलोड करें'
+                : 'Download Certificate'}
+            </span>
           </button>
 
           <button
@@ -161,7 +174,7 @@ export function ShareCardModal({
             className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3 text-xs font-semibold text-white shadow-lg transition-all hover:brightness-110"
           >
             <Share2 className="h-4 w-4" />
-            <span>{copied ? 'Copied to Clipboard!' : 'Share Achievement'}</span>
+            <span>{copied ? t('copied') : t('shareAchievement')}</span>
           </button>
         </div>
       </div>
